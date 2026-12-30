@@ -107,11 +107,11 @@ export default function CharactersClient() {
                     <div className="mt-2">
                       <p className="font-medium">Dimiliki:</p>
                       {ownedCards.map((c: any) => {
-                        const stats = heroStats(t, c.star, c.level);
+                        const stats = heroStats(t, c.star, c.level, c.weaponGrade);
                         return (
                           <div key={c.id} className="flex items-center gap-2 p-1 rounded bg-background/50 font-mono">
                             <span className={getStarColor(c.star)}>{starLabel(c.star)}</span>
-                            Lv.{c.level}/{STAR_LEVEL_CAPS[c.star]} • HP {stats.hp} • ATK {stats.atk}
+                            Lv.{c.level}/{STAR_LEVEL_CAPS[c.star]} • HP {stats.hp} • ATK {stats.atk}{c.weaponGrade ? ` • Senjata ★${c.weaponGrade}` : ''}
                             {c.locked && <span className="text-destructive">🔒</span>}
                           </div>
                         );

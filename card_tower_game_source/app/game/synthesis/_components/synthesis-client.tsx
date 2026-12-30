@@ -75,12 +75,12 @@ export default function SynthesisClient() {
     const cap = STAR_LEVEL_CAPS[target.star];
     const atCap = target.level >= cap;
     const maxStar = MAX_STAR_BY_START[t.startStar];
-    const stats = heroStats(t, target.star, target.level);
+    const stats = heroStats(t, target.star, target.level, target.weaponGrade);
     const potions = target.star < 8 ? qty(potionId(target.star)) : 0;
     return (
       <div className="rounded border border-primary bg-card p-3 mb-4 text-xs space-y-2">
         <p className="text-sm"><span className={getStarColor(target.star)}>{starLabel(target.star)}</span> <strong>{t.name}</strong> — Lv.{target.level}/{cap}</p>
-        <p>XP: {atCap ? 'maksimum' : `${target.xp}/${xpToNextLevel(target.star, target.level)}`} • HP {stats.hp} • ATK {stats.atk} • {t.role} • {t.element}</p>
+        <p>XP: {atCap ? 'maksimum' : `${target.xp}/${xpToNextLevel(target.star, target.level)}`} • HP {stats.hp} • ATK {stats.atk}{target.weaponGrade ? ` (Senjata ★${target.weaponGrade})` : ''} • {t.role} • {t.element}</p>
         <SkillList skills={t.skills ?? []} star={target.star} />
         {target.star >= maxStar ? <p className="text-muted-foreground">Sudah mencapai bintang maksimum ({starLabel(maxStar)}).</p> : (
           <button disabled={busy || !canPromote(t.startStar, target.star, target.level) || potions < 1}

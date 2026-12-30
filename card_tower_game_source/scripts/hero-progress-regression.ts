@@ -3,6 +3,7 @@ import {
   HERO_ROLES, HERO_TEMPLATES, MAX_STAR_BY_START, PRIME_STAR, STAR_GACHA_RATES, STAR_LEVEL_CAPS,
   applyXp, canPromote, fodderXp, heroStats, investedXp, isSkillUnlocked, potionRecipe, potionSuccessRate,
   rollStartStar, synthesisGoldCost, xpToNextLevel, type HeroRole,
+  canEquipWeapon, itemName, weaponAtkMultiplier, weaponRecipe, weaponSuccessRate,
 } from '../lib/game-data';
 import { legacyCardGold } from './convert-legacy-cards';
 
@@ -109,6 +110,25 @@ test('Resep racikan dan peluang dengan pity', () => {
   assert.equal(potionSuccessRate(7, 0), 0.1);
   assert.ok(Math.abs(potionSuccessRate(7, 3) - 0.25) < 1e-9);
   assert.equal(potionSuccessRate(2, 10), 1);
+});
+
+test('Tempa senjata: resep, bonus ATK, syarat bintang, dan nama item', () => {
+  assert.deepEqual(weaponRecipe(1), { ingredients: [{ id: 'ore-1', quantity: 3 }], gold: 100 });
+  assert.deepEqual(weaponRecipe(4), { ingredients: [{ id: 'ore-4', quantity: 3 }, { id: 'ore-3', quantity: 2 }], gold: 1600 });
+  assert.equal(weaponSuccessRate(7, 3), potionSuccessRate(7, 3));
+  assert.ok(Math.abs(weaponAtkMultiplier(3) - 1.15) < 1e-9);
+  assert.equal(weaponAtkMultiplier(null), 1);
+  assert.ok(canEquipWeapon(3, 3));
+  assert.ok(!canEquipWeapon(3, 4));
+  assert.ok(canEquipWeapon(PRIME_STAR, 7));
+  assert.ok(!canEquipWeapon(PRIME_STAR, 8));
+  const t = template(3, 'Striker');
+  const bare = heroStats(t, 3, 10);
+  const armed = heroStats(t, 3, 10, 3);
+  assert.equal(armed.hp, bare.hp);
+  assert.ok(armed.atk > bare.atk);
+  assert.equal(itemName('ore-1'), 'Bijih Besi');
+  assert.equal(itemName('weapon-5'), 'Senjata Tempa ★5');
 });
 
 console.log(`${passed} grup tes lulus.`);

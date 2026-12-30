@@ -3,12 +3,13 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
 import { GameError, gameError, transactionOptions } from '@/lib/game-guards';
-import { HERB_INGREDIENTS } from '@/lib/game-data';
+import { FORGE_ORES, HERB_INGREDIENTS } from '@/lib/game-data';
 import { addItem, chargeGold } from '@/lib/inventory';
 
-// Herbal ingredients are sold here only until dungeons exist.
+// Herbal ingredients and forge ores are sold here only until dungeons exist.
 const MERCHANT_ITEMS = [
   ...HERB_INGREDIENTS.map(h => ({ id: h.id, name: h.name, desc: `Bahan herbal tingkat ${h.tier} (sementara, sebelum dungeon dibuka)`, price: h.price, kind: 'item' as const, amount: 1 })),
+  ...FORGE_ORES.map(o => ({ id: o.id, name: o.name, desc: `Bijih tempa tingkat ${o.tier} (sementara, sebelum dungeon dibuka)`, price: o.price, kind: 'item' as const, amount: 1 })),
   { id: 'gems_small', name: 'Permata Kecil', desc: '+5 Gems', price: 200, kind: 'gems' as const, amount: 5 },
   { id: 'gems_large', name: 'Permata Besar', desc: '+20 Gems', price: 700, kind: 'gems' as const, amount: 20 },
 ];

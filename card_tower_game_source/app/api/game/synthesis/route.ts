@@ -5,9 +5,9 @@ import { prisma } from '@/lib/db';
 import { cardIds, GameError, gameError, transactionOptions } from '@/lib/game-guards';
 import {
   CONFIRM_FODDER_STAR, MAX_FODDER_PER_SYNTHESIS, STAR_LEVEL_CAPS, applyXp, canPromote, fodderXp,
-  potionId, starLabel, synthesisGoldCost,
+  potionId, starLabel, synthesisGoldCost, weaponId,
 } from '@/lib/game-data';
-import { chargeGold, consumeItem } from '@/lib/inventory';
+import { addItem, chargeGold, consumeItem } from '@/lib/inventory';
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -42,6 +42,11 @@ export async function POST(request: Request) {
         if (outcome.wasted > 0 && body.acceptWaste !== true) throw new GameError(`${outcome.wasted} XP akan hangus karena level maksimum. Konfirmasi terlebih dahulu.`);
         const cost = synthesisGoldCost(outcome.applied);
         await chargeGold(tx, userId, cost);
+        // Weapons on consumed heroes return to the inventory instead of being lost.
+        const returned = new Map<number, number>();
+        for (const f of fodder) if (f.weaponGrade) returned.set(f.weaponGrade, (returned.get(f.weaponGrade) ?? 0) + 1);
+        for (const [grade, count] of returned) await addItem(tx, userId, weaponId(grade), count);
+        await tx.ownedCard.updateMany({ where: { id: { in: ids }, weaponGrade: { not: null } }, data: { weaponGrade: null } });
         await tx.ownerHistory.createMany({ data: ids.map(cardId => ({ cardId, userId, action: `disintesis_ke_${card.id}` })) });
         // Keep the records and history, but remove them from circulation.
         await tx.ownedCard.updateMany({ where: { id: { in: ids }, ownerId: userId }, data: { ownerId: null } });

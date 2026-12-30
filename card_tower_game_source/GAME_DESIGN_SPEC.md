@@ -1,6 +1,6 @@
 # Spesifikasi Desain Game — Menara Hex
 
-**Versi:** 0.16
+**Versi:** 0.17
 **Status:** Draft desain utama; vertical slice kecil disetujui untuk uji internal
 **Cakupan:** Aturan inti, pertarungan crystal, karakter, progresi, narasi, dan batas prototipe
 
@@ -188,13 +188,19 @@ Setiap template karakter mendefinisikan nama/cerita, role, elemen, **bintang awa
   - Sintesis: hero bahan hilang dan menjadi XP untuk hero target. XP bahan = dasar bintang awal (1★ 100, 2★ 200, 3★ 500, 4★ 1.500, 5★ 5.000, 6★ 15.000, 7★ 50.000) + 50% XP yang pernah ditanam; bonus +20% jika elemen sama. Biaya = 10% XP yang benar-benar masuk (gold). Maks 100 bahan per sintesis; tersedia tombol pilih semua hero bahan berbintang awal 1★, 2★, 3★, atau 4★.
   - Hero di tim aktif atau terkunci tidak dapat menjadi bahan. Bahan 4★ ke atas dan salinan terakhir sebuah hero boleh dipakai setelah konfirmasi.
   - Naik bintang: level maksimum + 1 Racikan Herbal ★(bintang saat ini); ★7 untuk 7★ → Prime. Level kembali ke 1, XP 0, stat tetap.
-- **Workshop (keputusan owner, v0.16):** fitur terpisah dari Ruang Sintesis dengan dua pilihan: **Buat Item** (racik obat, termasuk Racikan Herbal) dan **Tempa Senjata** (terkunci; sistem senjata belum dirancang).
+- **Workshop (keputusan owner, v0.16):** fitur terpisah dari Ruang Sintesis dengan dua pilihan: **Buat Item** (racik obat, termasuk Racikan Herbal) dan **Tempa Senjata**.
 - **Racikan Herbal (keputusan owner, v0.15):** item yang diracik di Workshop dari bahan herbal yang dikumpulkan di dungeon. Makin tinggi bintang, makin langka bahannya dan makin kecil peluang berhasil.
   - Bahan tingkat 1–7: Daun Embun, Akar Merah, Bunga Senja, Jamur Kristal, Lumut Bulan, Teratai Api, Bunga Abadi.
   - Resep ★N: 3 bahan tingkat N + 2 bahan tingkat N−1 (untuk N ≥ 2) + 100 × N² gold.
   - Peluang berhasil ★1–★7: 100%, 90%, 75%, 60%, 40%, 25%, 10%.
   - Gagal: bahan dan gold hangus, tetapi peluang racikan yang sama naik +5% per kegagalan beruntun (pity), kembali normal setelah berhasil.
   - Sementara (sebelum dungeon dibuka): bahan dijual di Merchant seharga 50/150/400/1.000/3.000/8.000/20.000 gold per tingkat.
+- **Tempa Senjata (angka kerja tim, v0.17 — menunggu approval owner):**
+  - Bijih tingkat 1–7: Bijih Besi, Bijih Tembaga, Bijih Perak, Bijih Mithril, Bijih Bintang, Bijih Naga, Bijih Surgawi. Sementara dijual di Merchant dengan harga sama seperti bahan herbal.
+  - Resep Senjata Tempa ★N: 3 bijih tingkat N + 2 bijih tingkat N−1 (untuk N ≥ 2) + 100 × N² gold. Peluang berhasil dan pity sama dengan racikan obat, dihitung terpisah.
+  - Senjata ★N menambah ATK +5% × N (★7 = +35%); HP tidak berubah. Hanya dapat dipakai hero dengan bintang saat ini ≥ N (Prime memakai hingga ★7). Satu senjata per hero.
+  - Mengganti atau melepas senjata mengembalikannya ke inventaris. Senjata pada hero bahan sintesis juga dikembalikan ke inventaris.
+  - Bonus senjata tidak termasuk dalam jaminan "bintang awal lebih tinggi selalu lebih kuat".
 - Dust dihapus; Dust milik pemain ditukar menjadi gold 1:1.
 - Pasif non-tempur karakter 1★/2★ (XP, gold, diskon) baru berupa deskripsi; efeknya diaktifkan bersama campaign hex.
 
@@ -292,13 +298,13 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 ### Setelah vertical slice
 
 3. HP crystal dan damage final, biaya energi, range karakter, serta tuning durasi match berdasarkan hasil simulasi.
-4. Tuning final angka pertumbuhan statistik, XP, biaya sintesis, peluang racikan, tabel drop bahan herbal dungeon, serta sumber XP/Gems dari campaign hex (angka kerja di §7.2).
+4. Tuning final angka pertumbuhan statistik, XP, biaya sintesis, peluang racikan, bonus senjata, tabel drop bahan herbal dan bijih dungeon, serta sumber XP/Gems dari campaign hex (angka kerja di §7.2).
 5. Role final, chart dan besar matchup elemen, serta pengecualian AoE atau skill yang dapat menembus blocker.
 6. Pity gacha dan kuota karakter langka.
 
 ## 13. Dampak teknis
 
-**Fase A (selesai):** `lib/game-data.ts` menjadi sumber data 16 hero dan rumus progresi; skema `CharacterTemplate`/`OwnedCard`/`User` memakai `startStar`, `element`, `skills`, `star`, dan `starterPacks`. Campaign kartu, Duel, Sintesis, `battle-engine`, dan `duel-service` dihapus. API baru: gacha bintang + paket awal, `/api/game/synthesis` (sintesis XP, naik bintang), `/api/game/workshop` (racik Racikan Herbal), dan bahan herbal di Merchant. Inventaris item di tabel `UserItem`; pity racikan di `User.craftFailures`; XP di `OwnedCard.xp`. Validasi tim 1–8 karakter unik di `lib/game-guards.ts`. Tes: `scripts/hero-progress-regression.ts`.
+**Fase A (selesai):** `lib/game-data.ts` menjadi sumber data 16 hero dan rumus progresi; skema `CharacterTemplate`/`OwnedCard`/`User` memakai `startStar`, `element`, `skills`, `star`, dan `starterPacks`. Campaign kartu, Duel, Sintesis, `battle-engine`, dan `duel-service` dihapus. API baru: gacha bintang + paket awal, `/api/game/synthesis` (sintesis XP, naik bintang), `/api/game/workshop` (racik Racikan Herbal, tempa/pasang/lepas senjata), serta bahan herbal dan bijih di Merchant. Senjata terpasang di `OwnedCard.weaponGrade`. Inventaris item di tabel `UserItem`; pity racikan di `User.craftFailures`; XP di `OwnedCard.xp`. Validasi tim 1–8 karakter unik di `lib/game-guards.ts`. Tes: `scripts/hero-progress-regression.ts`.
 
 **Urutan migrasi database (wajib, per database):**
 1. `npx tsx --require dotenv/config scripts/convert-legacy-cards.ts` (dry run), lalu ulangi dengan `--apply` — masih di skema lama.

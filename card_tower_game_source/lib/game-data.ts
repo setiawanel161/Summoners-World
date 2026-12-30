@@ -70,6 +70,19 @@ export const POTION_GRADES = [1, 2, 3, 4, 5, 6, 7] as const;
 export const POTION_BASE_RATES: Record<number, number> = { 1: 1, 2: 0.9, 3: 0.75, 4: 0.6, 5: 0.4, 6: 0.25, 7: 0.1 };
 export const POTION_PITY_PER_FAILURE = 0.05;
 
+export const FORGE_ORES = [
+  { id: 'ore-1', tier: 1, name: 'Bijih Besi', price: 50 },
+  { id: 'ore-2', tier: 2, name: 'Bijih Tembaga', price: 150 },
+  { id: 'ore-3', tier: 3, name: 'Bijih Perak', price: 400 },
+  { id: 'ore-4', tier: 4, name: 'Bijih Mithril', price: 1000 },
+  { id: 'ore-5', tier: 5, name: 'Bijih Bintang', price: 3000 },
+  { id: 'ore-6', tier: 6, name: 'Bijih Naga', price: 8000 },
+  { id: 'ore-7', tier: 7, name: 'Bijih Surgawi', price: 20000 },
+] as const;
+/** Senjata ★N adds N × 5% ATK and can be equipped on heroes whose current star is at least N. */
+export const WEAPON_GRADES = [1, 2, 3, 4, 5, 6, 7] as const;
+export const WEAPON_ATK_BONUS_PER_GRADE = 0.05;
+
 export const CONTINENTS = ['Asia', 'Eropa', 'Afrika', 'Amerika Utara', 'Amerika Selatan', 'Oseania'] as const;
 
 export type HeroSkill = {
@@ -219,11 +232,11 @@ export function cumulativeLevels(startStar: number, star: number, level: number)
 }
 
 /** Rounds once at the end so a higher starting star never loses to rounding at the same star and level. */
-export function heroStats(template: { role: string; startStar: number }, star: number, level: number) {
+export function heroStats(template: { role: string; startStar: number }, star: number, level: number, weaponGrade?: number | null) {
   const role = HERO_ROLES[template.role as HeroRole];
   if (!role) throw new Error('Role karakter tidak dikenal.');
   const scale = ORIGIN_MULTIPLIERS[template.startStar] * (1 + GROWTH_PER_LEVEL * cumulativeLevels(template.startStar, star, level));
-  return { hp: Math.round(role.hp * scale), atk: Math.round(role.atk * scale) };
+  return { hp: Math.round(role.hp * scale), atk: Math.round(role.atk * scale * weaponAtkMultiplier(weaponGrade)) };
 }
 
 export function xpToNextLevel(star: number, level: number) {
@@ -277,10 +290,34 @@ export function potionSuccessRate(grade: number, failures: number) {
   return Math.min(1, POTION_BASE_RATES[grade] + POTION_PITY_PER_FAILURE * Math.max(0, failures));
 }
 
+export function weaponId(grade: number) {
+  return `weapon-${grade}`;
+}
+
+export function weaponRecipe(grade: number) {
+  const ingredients = [{ id: `ore-${grade}`, quantity: 3 }];
+  if (grade >= 2) ingredients.push({ id: `ore-${grade - 1}`, quantity: 2 });
+  return { ingredients, gold: 100 * grade * grade };
+}
+
+/** Forging uses the same success rates and pity as potions, tracked under `weapon-N` keys. */
+export function weaponSuccessRate(grade: number, failures: number) {
+  return potionSuccessRate(grade, failures);
+}
+
+export function weaponAtkMultiplier(weaponGrade?: number | null) {
+  return 1 + WEAPON_ATK_BONUS_PER_GRADE * (weaponGrade ?? 0);
+}
+
+export function canEquipWeapon(star: number, grade: number) {
+  return WEAPON_GRADES.includes(grade as (typeof WEAPON_GRADES)[number]) && grade <= Math.min(star, MAX_START_STAR);
+}
+
 export function itemName(itemId: string) {
-  const herb = HERB_INGREDIENTS.find(h => h.id === itemId);
-  if (herb) return herb.name;
-  const grade = Number(itemId.replace('potion-', ''));
+  const material = [...HERB_INGREDIENTS, ...FORGE_ORES].find(h => h.id === itemId);
+  if (material) return material.name;
+  const [kind, grade] = itemId.split('-');
+  if (kind === 'weapon') return `Senjata Tempa ★${grade}`;
   return `Racikan Herbal ★${grade}`;
 }
 

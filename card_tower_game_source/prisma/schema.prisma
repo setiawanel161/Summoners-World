@@ -108,6 +108,8 @@ model OwnedCard {
   level         Int      @default(1)
   // XP toward the next level.
   xp            Int      @default(0)
+  // Grade of the equipped Senjata Tempa (1-7), or null when no weapon is equipped.
+  weaponGrade   Int?
   locked        Boolean  @default(false)
   obtainedAt    DateTime @default(now())
 
@@ -121,7 +123,7 @@ model OwnedCard {
   @@index([templateId])
 }
 
-// Herbal ingredients (herb-1..7) and crafted potions (potion-1..7).
+// Herbal ingredients (herb-1..7), potions (potion-1..7), forge ores (ore-1..7) and unequipped weapons (weapon-1..7).
 model UserItem {
   userId   String
   itemId   String
