@@ -1,6 +1,6 @@
 # Spesifikasi Desain Game — Menara Hex
 
-**Versi:** 0.12
+**Versi:** 0.13
 **Status:** Draft desain utama; vertical slice kecil disetujui untuk uji internal
 **Cakupan:** Aturan inti, pertarungan crystal, karakter, progresi, narasi, dan batas prototipe
 
@@ -27,6 +27,9 @@ Dokumen ini mencatat arah yang sudah disetujui owner dan menandai parameter angk
 - Baseline paper test: unit memiliki 10 HP dan serangan dasar memberi 3 damage; crystal memiliki 32 HP. Angka ini hanya untuk paper test, bukan tuning final.
 - Koleksi/gacha dipertahankan sebagai sistem memperoleh karakter.
 - Bintang dan level sama-sama berkontribusi pada progres karakter. Bintang awal menentukan batas bintang maksimal; duplikat tidak diwajibkan untuk progres.
+- Ada 7 tier bintang (`1★`–`7★`) ditambah tahap khusus `7★ Prime`. Setiap bintang memiliki jalur level sendiri; saat naik bintang, level kembali ke 1 tetapi stat tidak berkurang.
+- Jumlah skill ditentukan oleh bintang awal (§7.2). Hanya karakter dengan bintang awal `7★` yang dapat mencapai `7★ Prime`.
+- Ada 6 elemen: Air, Api, Tanah, Angin, Kegelapan, dan Cahaya.
 - Arah narasi adalah chapter orisinal Menara Hex dengan karakter yang memiliki identitas dan arc personal.
 
 ## 3. Pilar desain
@@ -132,10 +135,10 @@ Karakter dapat memiliki subfungsi, tetapi tidak perlu membentuk komposisi wajib 
 
 ### 6.2 Elemen
 
-Enam elemen awal yang disarankan:
+Owner menetapkan tepat enam elemen: **Air, Api, Tanah, Angin, Kegelapan, dan Cahaya**.
 
-- Siklus: **Api > Angin > Tanah > Air > Api**.
-- Pasangan: **Cahaya dan Bayangan** saling unggul.
+- Siklus usulan: **Api > Angin > Tanah > Air > Api**.
+- Pasangan usulan: **Cahaya dan Kegelapan** saling unggul.
 - Keunggulan awal memberi sekitar `+10–15%` damage terhadap unit dengan elemen yang dikalahkan.
 - Tidak ada penalti damage saat menyerang elemen netral/unggul lawan; elemen bukan hard-counter.
 - Bonus matchup elemen tidak berlaku terhadap crystal.
@@ -146,28 +149,38 @@ Enam elemen awal yang disarankan:
 
 ### 7.1 Identitas unit
 
-Setiap template karakter mendefinisikan nama/cerita, role, elemen, statistik dasar, serangan dasar, satu skill aktif, dan minimal satu pasif. Karakter yang mencapai `7★ Prime` membuka pasif kedua, sehingga memiliki dua pasif. Satu karakter yang sama hanya boleh dipasang sekali dalam satu tim, walaupun pemain memiliki duplikatnya.
+Setiap template karakter mendefinisikan nama/cerita, role, elemen, **bintang awal**, statistik dasar, serangan dasar, serta skill pasif dan aktif sesuai §7.2. Bintang awal disimpan terpisah dari bintang saat ini agar promosi tidak pernah memberi skill milik tier asal lain. Satu karakter yang sama hanya boleh dipasang sekali dalam satu tim, walaupun pemain memiliki duplikatnya.
 
-### 7.2 Model progresi yang disarankan
+### 7.2 Model bintang, level, dan skill (keputusan owner Tahap 2)
 
-- Bintang saat diperoleh adalah **bintang awal** dan menentukan batas progres karakter. Batas maksimum yang ditetapkan owner:
+- Bintang saat diperoleh adalah **bintang awal** dan menentukan batas progres karakter:
 
   | Bintang awal | Bintang maksimum |
   |---|---|
   | `1★` atau `2★` | `4★` |
   | `3★` | `5★` |
   | `4★` atau `5★` | `6★` |
-  | `6★` | `7★ Prime` |
+  | `6★` | `7★` (tidak bisa Prime) |
   | `7★` | `7★ Prime` |
 
-- Karakter yang mulai dari `6★` tetap harus mencapai `7★` terlebih dahulu sebelum dipromosikan ke `7★ Prime`.
-- Pemetaan template yang ada tetap diusulkan sebagai `R = 1★`, `SR = 2★`, dan `SSR = 3★`. Karakter baru dapat dirancang dengan bintang awal yang lebih tinggi.
-- `7★ Prime` adalah tahap khusus dari `7★`, bukan `8★`. Tahap ini membuka **satu pasif tambahan**; total karakter memiliki dua skill pasif.
-- Bintang menentukan batas level/potensi. Level memberi peningkatan statistik di dalam batas tersebut.
-- Batas level usulan per bintang: `1★ = 20`, `2★ = 40`, `3★ = 60`, `4★ = 80`, `5★ = 100`, `6★ = 150`, `7★ = 300`.
-- Asumsi playtest: `7★ Prime` memakai batas level `7★` yang sama (`300`) dan tidak memberi bonus statistik tambahan; nilai Prime berasal dari pasif kedua.
+- `7★ Prime` adalah tahap khusus dari `7★`, bukan `8★`, dan hanya tersedia bagi karakter berbintang awal `7★`.
+- Isi skill berdasarkan bintang awal:
+
+  | Bintang awal | Saat diperoleh | Terbuka saat promosi | Kit akhir |
+  |---|---|---|---|
+  | `1★` / `2★` | 1 pasif non-tempur | — | 1 pasif non-tempur |
+  | `3★` | 1 pasif + 1 aktif | aktif ke-2 di `4★`, aktif ke-3 di `5★` | 1 pasif + 3 aktif |
+  | `4★` | 1 pasif + 2 aktif | aktif ke-3 di `5★` | 1 pasif + 3 aktif |
+  | `5★` / `6★` | 1 pasif + 3 aktif | — | 1 pasif + 3 aktif |
+  | `7★` | 1 pasif + 3 aktif | pasif ke-2 di `7★ Prime` | 2 pasif + 3 aktif |
+
+- Karakter `1★`/`2★` adalah **rekan cerita** yang tetap layak dipakai dengan serangan dasar dan stat normal. Pasif mereka berupa bonus non-tempur (mis. XP/emas setelah battle) dengan batas stack agar tidak menjadi slot wajib.
+- **Level per bintang (usulan tim):** `1★ = 10`, `2★ = 20`, `3★ = 30`, `4★ = 40`, `5★ = 50`, `6★ = 60`, `7★ = 70`, `7★ Prime = 99` (ditetapkan owner). Promosi bintang memerlukan level maksimum bintang saat ini dan material.
+- Saat naik bintang, level kembali ke 1 tetapi stat yang sudah diperoleh **tidak berkurang**. Stat dihitung dari riwayat bintang awal hingga bintang/level saat ini, bukan hanya dari bintang/level saat ini.
+- **Kekuatan relatif:** pada bintang dan level saat ini yang sama, karakter dengan bintang awal lebih tinggi selalu sedikit lebih kuat; usaha menaikkan karakter berbintang awal rendah mempersempit jarak tetapi tidak melampauinya. Stat dasar dan pertumbuhan dikalibrasi per bintang awal untuk menjaga hubungan ini.
+- **Skill aktif:** setiap unit tetap hanya melakukan satu aksi per giliran. Skill aktif memakai cooldown dalam giliran tim sendiri (usulan 2–4); serangan dasar selalu tersedia. Skill baru dikonsumsi hanya setelah target dikonfirmasi.
+- Pemetaan template lama tetap diusulkan sebagai `R = 1★`, `SR = 2★`, dan `SSR = 3★`.
 - Material peningkatan bintang dapat diperoleh dari campaign/progres. Duplikat dapat dikonversi menjadi material tambahan, tetapi bukan syarat wajib.
-- Skill aktif dan pasif pertama tersedia sejak karakter diperoleh. Pasif kedua hanya terbuka pada `7★ Prime`; bintang lain meningkatkan potensi/statistik tanpa mengunci skill identitas.
 - Angka pertumbuhan statistik, biaya material, dan XP belum dikunci. Jangan memindahkan nilai sintesis lama secara otomatis tanpa aturan migrasi yang disetujui.
 
 ### 7.3 Gacha dan ekonomi
@@ -250,7 +263,7 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 | Pemain hanya berlari langsung ke crystal | Jalur terbatas, unit blocker, dan kebutuhan membuka line of sight; jangan memberi bonus kerusakan crystal berdasarkan elemen. |
 | Match terlalu lama karena pemain bertahan | Bandingkan batas 36/48 ronde dan tie-break HP crystal; ukur durasi aktual dan evaluasi akses ke jalur serangan. |
 | Crystal hancur terlalu cepat | Sesuaikan HP crystal, jarak deployment, damage crystal, dan blocking; jangan langsung memberi crystal shield pasif. |
-| Sistem bintang mendorong power creep | Batas bintang mengikuti bintang awal; duplikat tidak wajib; pasif kedua dibatasi ke 7★ Prime dan perlu diuji keseimbangannya. |
+| Sistem bintang mendorong power creep | Batas bintang mengikuti bintang awal; duplikat tidak wajib; pasif kedua hanya untuk bintang awal 7★ yang mencapai 7★ Prime; bintang awal tinggi tetap sedikit lebih kuat pada bintang/level yang sama. |
 | Delapan unit menambah beban kognitif | UI range/LOS, ringkasan role, indikator unit belum bertindak, serta tutorial objective crystal. |
 
 ## 12. Keputusan yang masih perlu approval sebelum campaign penuh
@@ -263,8 +276,8 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 ### Setelah vertical slice
 
 3. HP crystal dan damage final, biaya energi, range karakter, serta tuning durasi match berdasarkan hasil simulasi.
-4. Pemetaan final rarity ke bintang awal (`R=1★`, `SR=2★`, `SSR=3★` masih usulan), batas level, pertumbuhan statistik, XP, dan biaya material.
-5. Role/elemen final, besar matchup elemen, serta pengecualian AoE atau skill yang dapat menembus blocker.
+4. Pemetaan final rarity ke bintang awal (`R=1★`, `SR=2★`, `SSR=3★` masih usulan), batas level `1★`–`7★`, angka pertumbuhan statistik, XP, dan biaya material.
+5. Role final, chart dan besar matchup elemen, serta pengecualian AoE atau skill yang dapat menembus blocker.
 6. Kompensasi/migrasi progres pemain lama dan perubahan rate/kuota gacha.
 
 ## 13. Dampak teknis
