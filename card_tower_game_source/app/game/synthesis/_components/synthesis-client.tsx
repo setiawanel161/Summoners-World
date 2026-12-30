@@ -3,9 +3,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Coins } from 'lucide-react';
 import {
-  CONFIRM_FODDER_STAR, MAX_FODDER_PER_SYNTHESIS, MAX_STAR_BY_START, POTION_GRADES, SAME_ELEMENT_XP_BONUS, STAR_LEVEL_CAPS,
-  applyXp, canPromote, fodderXp, getStarColor, heroStats, itemName, potionId, potionRecipe, potionSuccessRate, starLabel,
-  synthesisGoldCost, xpToNextLevel,
+  CONFIRM_FODDER_STAR, MAX_FODDER_PER_SYNTHESIS, MAX_STAR_BY_START, SAME_ELEMENT_XP_BONUS, STAR_LEVEL_CAPS,
+  applyXp, canPromote, fodderXp, getStarColor, heroStats, potionId, starLabel, synthesisGoldCost, xpToNextLevel,
 } from '@/lib/game-data';
 import { SkillList } from '../../characters/_components/characters-client';
 
@@ -42,8 +41,6 @@ export default function SynthesisClient() {
 
   let teamIds: string[] = [];
   try { teamIds = JSON.parse(me?.teamSlots ?? '[]'); } catch { teamIds = []; }
-  let failures: Record<string, number> = {};
-  try { failures = JSON.parse(me?.craftFailures ?? '{}'); } catch { failures = {}; }
   const qty = (itemId: string) => me?.items?.find((i: any) => i.itemId === itemId)?.quantity ?? 0;
 
   const sorted = [...cards].sort((a, b) => b.star - a.star || b.level - a.level || a.template.name.localeCompare(b.template.name));
@@ -53,6 +50,14 @@ export default function SynthesisClient() {
   const chosen = cards.filter(c => fodderIds.includes(c.id));
   const gain = target ? chosen.reduce((sum, c) => sum + xpOf(c), 0) : 0;
   const preview = target && gain ? applyXp(target.star, target.level, target.xp, gain) : null;
+  const AUTO_SELECT_STARS = [1, 2, 3, 4];
+  const ofStar = (star: number) => fodderChoices.filter(c => c.template.startStar === star);
+  const allSelected = (star: number) => ofStar(star).length > 0 && ofStar(star).every(c => fodderIds.includes(c.id));
+  const toggleStar = (star: number) => setFodderIds(prev => {
+    const ids = ofStar(star).map(c => c.id);
+    if (allSelected(star)) return prev.filter(id => !ids.includes(id));
+    return [...prev, ...ids.filter(id => !prev.includes(id))].slice(0, MAX_FODDER_PER_SYNTHESIS);
+  });
 
   const synthesize = () => {
     if (!target || !preview) return;
@@ -95,7 +100,7 @@ export default function SynthesisClient() {
         <ArrowLeft className="w-4 h-4" /> Kembali
       </button>
       <h1 className="text-lg font-bold font-display mb-1">Ruang Sintesis</h1>
-      <p className="text-xs text-muted-foreground mb-2">Lebur hero bahan menjadi XP, racik Racikan Herbal, lalu naikkan bintang.</p>
+      <p className="text-xs text-muted-foreground mb-2">Lebur hero bahan menjadi XP, lalu naikkan bintang dengan Racikan Herbal dari Workshop.</p>
       <p className="flex items-center gap-1 text-xs font-mono mb-3"><Coins className="w-3 h-3" /> {me?.coins ?? 0} gold</p>
       {msg && <p className="text-xs mb-3 p-2 rounded bg-card border border-border">{msg}</p>}
       {renderTarget()}
@@ -104,6 +109,16 @@ export default function SynthesisClient() {
         <div className="mb-6">
           <h2 className="text-sm font-bold mb-1">Hero Bahan (maks {MAX_FODDER_PER_SYNTHESIS})</h2>
           <p className="text-xs text-muted-foreground mb-2">Elemen sama dengan target +{pct(SAME_ELEMENT_XP_BONUS)} XP. Hero di tim atau terkunci tidak dapat dipakai.</p>
+          <div className="flex flex-wrap gap-1 mb-2">
+            {AUTO_SELECT_STARS.map(star => (
+              <button key={star} disabled={busy || !ofStar(star).length} onClick={() => toggleStar(star)}
+                className={`px-2 py-1 rounded border text-xs disabled:opacity-40 ${allSelected(star) ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border'}`}>
+                {allSelected(star) ? 'Batal' : 'Pilih semua'} {starLabel(star)} ({ofStar(star).length})
+              </button>
+            ))}
+            <button disabled={busy || !fodderIds.length} onClick={() => setFodderIds([])}
+              className="px-2 py-1 rounded border border-border bg-card text-xs disabled:opacity-40">Kosongkan</button>
+          </div>
           <div className="space-y-1 mb-2 max-h-72 overflow-y-auto">
             {!fodderChoices.length && <p className="text-xs text-muted-foreground">Tidak ada hero yang dapat dijadikan bahan.</p>}
             {fodderChoices.map(c => (
@@ -142,28 +157,7 @@ export default function SynthesisClient() {
         ))}
       </div>
 
-      <h2 className="text-sm font-bold mb-1">Racik Herbal</h2>
-      <p className="text-xs text-muted-foreground mb-2">Gagal meracik menghanguskan bahan dan gold, tetapi menambah +5% peluang racikan yang sama berikutnya. Bahan dibeli di Merchant (sementara, sebelum dungeon dibuka).</p>
-      <div className="space-y-2">
-        {POTION_GRADES.map(grade => {
-          const recipe = potionRecipe(grade);
-          const enough = recipe.ingredients.every(i => qty(i.id) >= i.quantity) && (me?.coins ?? 0) >= recipe.gold;
-          return (
-            <div key={grade} className="p-2 rounded bg-card border border-border text-xs">
-              <div className="flex justify-between items-center mb-1">
-                <strong>Racikan Herbal ★{grade} <span className="font-normal text-muted-foreground">(dimiliki {qty(potionId(grade))})</span></strong>
-                <span>Peluang {pct(potionSuccessRate(grade, failures[grade] ?? 0))}</span>
-              </div>
-              <p className="text-muted-foreground mb-1">
-                {recipe.ingredients.map(i => `${i.quantity}× ${itemName(i.id)} (${qty(i.id)})`).join(' + ')} + {recipe.gold} gold
-                {' '}• untuk {starLabel(grade)} → {starLabel(grade + 1)}
-              </p>
-              <button disabled={busy || !enough} onClick={() => send({ action: 'craft', grade })}
-                className="w-full py-1.5 rounded bg-primary text-primary-foreground disabled:opacity-50">Racik</button>
-            </div>
-          );
-        })}
-      </div>
+      <p className="text-xs text-muted-foreground">Racikan Herbal dibuat di Workshop.</p>
     </div>
   );
 }

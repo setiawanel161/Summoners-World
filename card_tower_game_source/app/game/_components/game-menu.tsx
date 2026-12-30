@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
-import { Store, BookOpen, Backpack, FlaskConical, Hexagon, LogOut } from 'lucide-react';
+import { Store, BookOpen, Backpack, FlaskConical, Hammer, Hexagon, LogOut } from 'lucide-react';
 
 export default function GameMenu() {
   const { data: session } = useSession();
@@ -18,7 +18,8 @@ export default function GameMenu() {
     { label: 'Store', icon: Store, href: '/game/store', desc: 'Gacha & Merchant' },
     { label: 'Character List', icon: BookOpen, href: '/game/characters', desc: 'Info karakter & tim' },
     { label: 'Bag', icon: Backpack, href: '/game/bag', desc: 'Resource' },
-    { label: 'Ruang Sintesis', icon: FlaskConical, href: '/game/synthesis', desc: 'XP, racik herbal & bintang' },
+    { label: 'Ruang Sintesis', icon: FlaskConical, href: '/game/synthesis', desc: 'XP & naik bintang' },
+    { label: 'Workshop', icon: Hammer, href: '/game/workshop', desc: 'Racik item & tempa senjata' },
   ];
 
   return (

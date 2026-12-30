@@ -1,6 +1,6 @@
 # Spesifikasi Desain Game — Menara Hex
 
-**Versi:** 0.15
+**Versi:** 0.16
 **Status:** Draft desain utama; vertical slice kecil disetujui untuk uji internal
 **Cakupan:** Aturan inti, pertarungan crystal, karakter, progresi, narasi, dan batas prototipe
 
@@ -185,10 +185,11 @@ Setiap template karakter mendefinisikan nama/cerita, role, elemen, **bintang awa
   - Batas bintang: bintang awal 1★/2★ → 4★, 3★ → 5★, 4★/5★ → 6★, 6★ → 7★, 7★ → 7★ Prime.
 - **Ruang Sintesis (keputusan owner, v0.15):**
   - Level naik karena XP dari campaign, dungeon, atau sintesis hero lain. XP ke level berikutnya = 20 × bintang × level saat ini. XP berhenti di level maksimum; sisa XP hangus setelah peringatan.
-  - Sintesis: hero bahan hilang dan menjadi XP untuk hero target. XP bahan = dasar bintang awal (1★ 100, 2★ 200, 3★ 500, 4★ 1.500, 5★ 5.000, 6★ 15.000, 7★ 50.000) + 50% XP yang pernah ditanam; bonus +20% jika elemen sama. Biaya = 10% XP yang benar-benar masuk (gold). Maks 20 bahan per sintesis.
+  - Sintesis: hero bahan hilang dan menjadi XP untuk hero target. XP bahan = dasar bintang awal (1★ 100, 2★ 200, 3★ 500, 4★ 1.500, 5★ 5.000, 6★ 15.000, 7★ 50.000) + 50% XP yang pernah ditanam; bonus +20% jika elemen sama. Biaya = 10% XP yang benar-benar masuk (gold). Maks 100 bahan per sintesis; tersedia tombol pilih semua hero bahan berbintang awal 1★, 2★, 3★, atau 4★.
   - Hero di tim aktif atau terkunci tidak dapat menjadi bahan. Bahan 4★ ke atas dan salinan terakhir sebuah hero boleh dipakai setelah konfirmasi.
   - Naik bintang: level maksimum + 1 Racikan Herbal ★(bintang saat ini); ★7 untuk 7★ → Prime. Level kembali ke 1, XP 0, stat tetap.
-- **Racikan Herbal (keputusan owner, v0.15):** item yang diracik dari bahan herbal yang dikumpulkan di dungeon. Makin tinggi bintang, makin langka bahannya dan makin kecil peluang berhasil.
+- **Workshop (keputusan owner, v0.16):** fitur terpisah dari Ruang Sintesis dengan dua pilihan: **Buat Item** (racik obat, termasuk Racikan Herbal) dan **Tempa Senjata** (terkunci; sistem senjata belum dirancang).
+- **Racikan Herbal (keputusan owner, v0.15):** item yang diracik di Workshop dari bahan herbal yang dikumpulkan di dungeon. Makin tinggi bintang, makin langka bahannya dan makin kecil peluang berhasil.
   - Bahan tingkat 1–7: Daun Embun, Akar Merah, Bunga Senja, Jamur Kristal, Lumut Bulan, Teratai Api, Bunga Abadi.
   - Resep ★N: 3 bahan tingkat N + 2 bahan tingkat N−1 (untuk N ≥ 2) + 100 × N² gold.
   - Peluang berhasil ★1–★7: 100%, 90%, 75%, 60%, 40%, 25%, 10%.
@@ -297,7 +298,7 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 
 ## 13. Dampak teknis
 
-**Fase A (selesai):** `lib/game-data.ts` menjadi sumber data 16 hero dan rumus progresi; skema `CharacterTemplate`/`OwnedCard`/`User` memakai `startStar`, `element`, `skills`, `star`, dan `starterPacks`. Campaign kartu, Duel, Sintesis, `battle-engine`, dan `duel-service` dihapus. API baru: gacha bintang + paket awal, `/api/game/synthesis` (sintesis XP, racik herbal, naik bintang), dan bahan herbal di Merchant. Inventaris item di tabel `UserItem`; pity racikan di `User.craftFailures`; XP di `OwnedCard.xp`. Validasi tim 1–8 karakter unik di `lib/game-guards.ts`. Tes: `scripts/hero-progress-regression.ts`.
+**Fase A (selesai):** `lib/game-data.ts` menjadi sumber data 16 hero dan rumus progresi; skema `CharacterTemplate`/`OwnedCard`/`User` memakai `startStar`, `element`, `skills`, `star`, dan `starterPacks`. Campaign kartu, Duel, Sintesis, `battle-engine`, dan `duel-service` dihapus. API baru: gacha bintang + paket awal, `/api/game/synthesis` (sintesis XP, naik bintang), `/api/game/workshop` (racik Racikan Herbal), dan bahan herbal di Merchant. Inventaris item di tabel `UserItem`; pity racikan di `User.craftFailures`; XP di `OwnedCard.xp`. Validasi tim 1–8 karakter unik di `lib/game-guards.ts`. Tes: `scripts/hero-progress-regression.ts`.
 
 **Urutan migrasi database (wajib, per database):**
 1. `npx tsx --require dotenv/config scripts/convert-legacy-cards.ts` (dry run), lalu ulangi dengan `--apply` — masih di skema lama.

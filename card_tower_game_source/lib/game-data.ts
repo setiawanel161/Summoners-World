@@ -52,7 +52,7 @@ export const FODDER_BASE_XP: Record<number, number> = { 1: 100, 2: 200, 3: 500, 
 export const FODDER_INVESTED_XP_SHARE = 0.5;
 export const SAME_ELEMENT_XP_BONUS = 0.2;
 export const SYNTHESIS_GOLD_PER_XP = 0.1;
-export const MAX_FODDER_PER_SYNTHESIS = 20;
+export const MAX_FODDER_PER_SYNTHESIS = 100;
 /** Fodder at or above this starting star needs an explicit confirmation. */
 export const CONFIRM_FODDER_STAR = 4;
 
