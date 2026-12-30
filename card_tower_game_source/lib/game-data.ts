@@ -1,3 +1,5 @@
+import type { HexPassive, HexSkillEffect } from './hex-battle';
+
 export const ELEMENTS = ['Air', 'Api', 'Tanah', 'Angin', 'Kegelapan', 'Cahaya'] as const;
 export type Element = (typeof ELEMENTS)[number];
 
@@ -93,6 +95,10 @@ export type HeroSkill = {
   unlockStar: number;
   combat: boolean;
   cooldown?: number;
+  /** How an active combat skill behaves on the hex board. */
+  battle?: HexSkillEffect;
+  /** How a combat passive behaves on the hex board. */
+  battlePassive?: HexPassive;
 };
 
 export type HeroTemplate = {
@@ -110,10 +116,10 @@ export type HeroTemplate = {
 
 const utility = (startStar: number, name: string, desc: string): HeroSkill[] =>
   [{ name, kind: 'passive', desc: `${desc} Tidak berpengaruh dalam pertarungan.`, unlockStar: startStar, combat: false }];
-const passive = (unlockStar: number, name: string, desc: string): HeroSkill =>
-  ({ name, kind: 'passive', desc, unlockStar, combat: true });
-const active = (unlockStar: number, cooldown: number, name: string, desc: string): HeroSkill =>
-  ({ name, kind: 'active', desc, unlockStar, combat: true, cooldown });
+const passive = (unlockStar: number, name: string, desc: string, battlePassive: HexPassive): HeroSkill =>
+  ({ name, kind: 'passive', desc, unlockStar, combat: true, battlePassive });
+const active = (unlockStar: number, cooldown: number, name: string, desc: string, battle: HexSkillEffect): HeroSkill =>
+  ({ name, kind: 'active', desc, unlockStar, combat: true, cooldown, battle });
 
 export const HERO_TEMPLATES: HeroTemplate[] = [
   { id: 'hero-rin', name: 'Rin', title: 'Pengintai Muda', continent: 'Asia', startStar: 1, role: 'Striker', element: 'Angin',
@@ -143,67 +149,67 @@ export const HERO_TEMPLATES: HeroTemplate[] = [
   { id: 'hero-kael', name: 'Kael', title: 'Pendekar Bara', continent: 'Asia', startStar: 3, role: 'Striker', element: 'Api',
     basicAttack: 'Tebasan Api', story: 'Pendekar pengembara yang pedangnya tidak pernah padam sejak desanya terbakar.',
     skills: [
-      passive(3, 'Naluri Pemburu', '+10% damage ke lawan dengan HP di bawah 50%.'),
-      active(3, 2, 'Tebasan Bara', '150% ATK ke 1 lawan yang berdekatan.'),
-      active(4, 3, 'Langkah Api', 'Maju hingga 2 hex, lalu menyerang 100% ATK.'),
-      active(5, 4, 'Badai Bara', '120% ATK ke semua lawan di sekitar Kael.'),
+      passive(3, 'Naluri Pemburu', '+10% damage ke lawan dengan HP di bawah 50%.', 'executioner'),
+      active(3, 2, 'Tebasan Bara', '150% ATK ke 1 lawan yang berdekatan.', { kind: 'strike', range: 1, power: 1.5 }),
+      active(4, 3, 'Langkah Api', 'Maju hingga 2 hex ke samping target, lalu menyerang 100% ATK.', { kind: 'dash', move: 2, power: 1 }),
+      active(5, 4, 'Badai Bara', '120% ATK ke semua lawan di sekitar Kael.', { kind: 'nova', radius: 1, power: 1.2 }),
     ] },
   { id: 'hero-liora', name: 'Liora', title: 'Pemanah Badai', continent: 'Eropa', startStar: 3, role: 'Ranger', element: 'Angin',
     basicAttack: 'Panah Angin', story: 'Pemanah dari menara angin yang mencari kakaknya di lantai teratas.',
     skills: [
-      passive(3, 'Bidikan Tenang', '+1 jangkauan jika Liora tidak bergerak pada giliran itu.'),
-      active(3, 2, 'Panah Badai', '120% ATK pada jarak hingga 5 dan mendorong target 1 hex.'),
-      active(4, 3, 'Hujan Panah', '80% ATK ke area radius 1 pada jarak hingga 4.'),
-      active(5, 4, 'Mata Elang', '200% ATK ke 1 target, mengabaikan penghalang.'),
+      passive(3, 'Bidikan Tenang', '+1 jangkauan jika Liora tidak bergerak pada giliran itu.', 'steadyAim'),
+      active(3, 2, 'Panah Badai', '120% ATK pada jarak hingga 5 dan mendorong target 1 hex.', { kind: 'strike', range: 5, power: 1.2, push: true }),
+      active(4, 3, 'Hujan Panah', '80% ATK ke area radius 1 pada jarak hingga 4.', { kind: 'area', range: 4, radius: 1, power: 0.8, friendlyFire: false }),
+      active(5, 4, 'Mata Elang', '200% ATK ke 1 target pada jarak hingga 4, mengabaikan semua penghalang.', { kind: 'strike', range: 4, power: 2, ignoreBlockers: true }),
     ] },
   { id: 'hero-darius', name: 'Darius', title: 'Ksatria Malam', continent: 'Amerika Utara', startStar: 3, role: 'Guardian', element: 'Kegelapan',
     basicAttack: 'Hantaman Gelap', story: 'Ksatria yang dibuang ordonya karena melindungi seorang penyihir gelap.',
     skills: [
-      passive(3, 'Tekad Besi', 'Menerima damage 10% lebih kecil saat HP di atas 50%.'),
-      active(3, 3, 'Perisai Gelap', 'Mendapat perisai 20% HP maksimum selama 1 ronde.'),
-      active(4, 2, 'Hantaman Perisai', '100% ATK dan mendorong lawan 1 hex.'),
-      active(5, 4, 'Benteng Malam', 'Kawan yang berdekatan menerima damage 20% lebih kecil selama 1 ronde.'),
+      passive(3, 'Tekad Besi', 'Menerima damage 10% lebih kecil saat HP di atas 50%.', 'ironWill'),
+      active(3, 3, 'Perisai Gelap', 'Mendapat perisai 20% HP maksimum selama 1 ronde.', { kind: 'shield', percent: 0.2 }),
+      active(4, 2, 'Hantaman Perisai', '100% ATK dan mendorong lawan 1 hex.', { kind: 'strike', range: 1, power: 1, push: true }),
+      active(5, 4, 'Benteng Malam', 'Kawan yang berdekatan menerima damage 20% lebih kecil selama 1 ronde.', { kind: 'ward', range: 0, radius: 1, reduction: 0.2, excludeSelf: true }),
     ] },
   { id: 'hero-talia', name: 'Talia', title: 'Penyihir Arus', continent: 'Oseania', startStar: 3, role: 'Mage', element: 'Air',
     basicAttack: 'Riak Air', story: 'Penyihir pelaut yang membaca arus seperti membaca buku.',
     skills: [
-      passive(3, 'Arus Lambat', 'Serangan dasar mengurangi gerak target 1 hex selama 1 ronde.'),
-      active(3, 2, 'Gelombang', '100% ATK ke area radius 1 pada jarak hingga 3; mengenai kawan.'),
-      active(4, 2, 'Tombak Air', '160% ATK ke 1 target pada jarak hingga 3.'),
-      active(5, 4, 'Pusaran', '130% ATK ke area radius 1; target tidak bisa bergerak selama 1 ronde.'),
+      passive(3, 'Arus Lambat', 'Serangan dasar mengurangi gerak target 1 hex selama 1 ronde.', 'slowingStrike'),
+      active(3, 2, 'Gelombang', '100% ATK ke area radius 1 pada jarak hingga 3; mengenai kawan.', { kind: 'area', range: 3, radius: 1, power: 1, friendlyFire: true }),
+      active(4, 2, 'Tombak Air', '160% ATK ke 1 target pada jarak hingga 3.', { kind: 'strike', range: 3, power: 1.6 }),
+      active(5, 4, 'Pusaran', '130% ATK ke area radius 1 pada jarak hingga 3; lawan yang terkena tidak bisa bergerak selama 1 ronde.', { kind: 'area', range: 3, radius: 1, power: 1.3, friendlyFire: false, root: true }),
     ] },
   { id: 'hero-nerissa', name: 'Nerissa', title: 'Pendeta Mata Air', continent: 'Afrika', startStar: 4, role: 'Support', element: 'Air',
     basicAttack: 'Tetes Suci', story: 'Pendeta yang menjaga satu-satunya mata air jernih di dalam menara.',
     skills: [
-      passive(4, 'Aliran Kehidupan', 'Kawan yang berdekatan pulih 5% HP maksimum di awal fase tim.'),
-      active(4, 2, 'Arus Pemulih', 'Memulihkan 30% HP maksimum Nerissa ke 1 kawan pada jarak hingga 3.'),
-      active(4, 3, 'Kabut Pelindung', 'Kawan di sekitar target menerima damage 15% lebih kecil selama 1 ronde.'),
-      active(5, 4, 'Gelombang Suci', 'Memulihkan 20% HP semua kawan dalam radius 2.'),
+      passive(4, 'Aliran Kehidupan', 'Kawan yang berdekatan pulih 5% HP maksimum di awal fase tim.', 'lifeFlow'),
+      active(4, 2, 'Arus Pemulih', 'Memulihkan 30% HP maksimum Nerissa ke 1 kawan pada jarak hingga 3.', { kind: 'heal', range: 3, percent: 0.3 }),
+      active(4, 3, 'Kabut Pelindung', 'Kawan dalam radius 1 dari target (jarak hingga 3) menerima damage 15% lebih kecil selama 1 ronde.', { kind: 'ward', range: 3, radius: 1, reduction: 0.15 }),
+      active(5, 4, 'Gelombang Suci', 'Memulihkan 20% HP semua kawan dalam radius 2.', { kind: 'healArea', radius: 2, percent: 0.2 }),
     ] },
   { id: 'hero-seraphine', name: 'Seraphine', title: 'Penyihir Fajar', continent: 'Eropa', startStar: 5, role: 'Mage', element: 'Cahaya',
     basicAttack: 'Kilau Fajar', story: 'Penyihir istana yang meninggalkan takhtanya untuk menyalakan kembali cahaya menara.',
     skills: [
-      passive(5, 'Cahaya Terfokus', 'Damage skill area +10%.'),
-      active(5, 2, 'Ledakan Cahaya', '100% ATK ke area radius 1 pada jarak hingga 3; mengenai kawan.'),
-      active(5, 3, 'Sinar Penghakiman', '180% ATK ke semua unit dalam garis lurus 3 hex.'),
-      active(5, 5, 'Fajar Baru', '150% ATK ke area radius 2 pada jarak hingga 4; mengenai kawan.'),
+      passive(5, 'Cahaya Terfokus', 'Damage skill area +10%.', 'focusedLight'),
+      active(5, 2, 'Ledakan Cahaya', '100% ATK ke area radius 1 pada jarak hingga 3; mengenai kawan.', { kind: 'area', range: 3, radius: 1, power: 1, friendlyFire: true }),
+      active(5, 3, 'Sinar Penghakiman', '180% ATK ke semua unit (termasuk kawan) dalam garis lurus 3 hex dari Seraphine.', { kind: 'line', length: 3, power: 1.8 }),
+      active(5, 5, 'Fajar Baru', '150% ATK ke area radius 2 pada jarak hingga 4; mengenai kawan.', { kind: 'area', range: 4, radius: 2, power: 1.5, friendlyFire: true }),
     ] },
   { id: 'hero-draven', name: 'Draven', title: 'Bayang Tanpa Nama', continent: 'Amerika Utara', startStar: 6, role: 'Vanguard', element: 'Kegelapan',
     basicAttack: 'Sayatan Bayang', story: 'Pembunuh tanpa wajah yang mengaku pernah mencapai puncak menara—dan kembali.',
     skills: [
-      passive(6, 'Selubung Malam', 'Kebal terhadap serangan pertama setiap ronde.'),
-      active(6, 3, 'Langkah Bayang', 'Melompat hingga 3 hex melewati lawan, lalu menyerang 120% ATK.'),
-      active(6, 2, 'Tikaman Senyap', '170% ATK ke lawan berdekatan; +50% jika target tidak berdekatan dengan kawannya.'),
-      active(6, 5, 'Malam Abadi', 'Lawan dalam radius 2 tidak dapat memakai skill selama 1 ronde.'),
+      passive(6, 'Selubung Malam', 'Kebal terhadap serangan pertama setiap ronde.', 'nightVeil'),
+      active(6, 3, 'Langkah Bayang', 'Melompat hingga 3 hex melewati unit ke samping target, lalu menyerang 120% ATK.', { kind: 'dash', move: 3, power: 1.2, jump: true }),
+      active(6, 2, 'Tikaman Senyap', '170% ATK ke lawan berdekatan; +50% jika target tidak berdekatan dengan kawannya.', { kind: 'strike', range: 1, power: 1.7, isolatedBonus: 0.5 }),
+      active(6, 5, 'Malam Abadi', 'Lawan dalam radius 2 tidak dapat memakai skill selama 1 ronde.', { kind: 'silence', radius: 2 }),
     ] },
   { id: 'hero-aurelia', name: 'Aurelia', title: 'Ratu Api Abadi', continent: 'Amerika Selatan', startStar: 7, role: 'Guardian', element: 'Api',
     basicAttack: 'Hantaman Phoenix', story: 'Ratu kuno yang tersegel di jantung menara dan terbangun ketika menara mulai runtuh.',
     skills: [
-      passive(7, 'Mahkota Bara', 'Penyerang jarak dekat menerima damage balik 10% ATK Aurelia.'),
-      active(7, 3, 'Perisai Bara', 'Mendapat perisai 30% HP maksimum selama 1 ronde.'),
-      active(7, 4, 'Dinding Api', 'Membuat 3 hex api; lawan yang masuk menerima 50% ATK.'),
-      active(7, 5, 'Amukan Phoenix', '200% ATK ke semua lawan di sekitar Aurelia.'),
-      passive(PRIME_STAR, 'Kelahiran Kembali', 'Sekali per pertarungan, bangkit dengan 30% HP saat kalah.'),
+      passive(7, 'Mahkota Bara', 'Penyerang jarak dekat menerima damage balik 10% ATK Aurelia.', 'emberCrown'),
+      active(7, 3, 'Perisai Bara', 'Mendapat perisai 30% HP maksimum selama 1 ronde.', { kind: 'shield', percent: 0.3 }),
+      active(7, 4, 'Dinding Api', 'Membuat 3 hex api pada jarak hingga 3 selama 2 ronde; lawan yang berhenti atau terdorong ke hex api menerima 50% ATK.', { kind: 'firewall', range: 3, power: 0.5, rounds: 2 }),
+      active(7, 5, 'Amukan Phoenix', '200% ATK ke semua lawan di sekitar Aurelia.', { kind: 'nova', radius: 1, power: 2 }),
+      passive(PRIME_STAR, 'Kelahiran Kembali', 'Sekali per pertarungan, bangkit dengan 30% HP saat kalah.', 'rebirth'),
     ] },
 ];
 

@@ -1,6 +1,6 @@
 # Spesifikasi Desain Game — Menara Hex
 
-**Versi:** 0.17
+**Versi:** 0.18
 **Status:** Draft desain utama; vertical slice kecil disetujui untuk uji internal
 **Cakupan:** Aturan inti, pertarungan crystal, karakter, progresi, narasi, dan batas prototipe
 
@@ -139,7 +139,7 @@ Owner menetapkan tepat enam elemen: **Air, Api, Tanah, Angin, Kegelapan, dan Cah
 
 - Siklus usulan: **Api > Angin > Tanah > Air > Api**.
 - Pasangan usulan: **Cahaya dan Kegelapan** saling unggul.
-- Keunggulan awal memberi sekitar `+10–15%` damage terhadap unit dengan elemen yang dikalahkan.
+- Keunggulan memberi **+15%** damage terhadap unit dengan elemen yang dikalahkan (angka kerja Fase B, menunggu approval owner).
 - Tidak ada penalti damage saat menyerang elemen netral/unggul lawan; elemen bukan hard-counter.
 - Bonus matchup elemen tidak berlaku terhadap crystal.
 - Setiap kartu/template mendapat satu elemen tetap. Elemen visual seperti petir dapat menjadi tema skill dalam elemen yang sudah ada, bukan otomatis elemen ketujuh.
@@ -251,6 +251,17 @@ Setiap template karakter mendefinisikan nama/cerita, role, elemen, **bintang awa
 - Serangan dasar Ranger dan Mage serta target pusat Ledakan Area mengabaikan unit kawan dan lawan sebagai penghalang. Serangan dasar jarak jauh juga bisa melewati unit saat menargetkan crystal. Jangkauan dan aturan gerak tidak berubah; crystal yang bukan target tetap memblokir garis pandang. Aturan ini berlaku untuk kedua tim.
 - Perubahan ini menguji urutan gerak-aksi dan variasi posisi. Progresi, elemen, dan balance final belum diuji; hasil paper test lama tidak mengukur aturan baru.
 
+### Fase B — hero pemain di papan hex (v0.18, angka kerja menunggu approval)
+
+- Prototipe hex memakai tim tersimpan pemain (1–8 hero, urutan slot tim). Lawan bot adalah **Bayangan** tim pemain: salinan stat dan skill yang sama dengan formasi cermin. Belum ada reward.
+- **Mode stat:** *Stat Hero* memakai HP/ATK dari bintang, level, dan senjata (§7.2). *Stat Setara* memakai stat dasar role (bintang awal 1, level 1, tanpa senjata) agar taktik yang diuji; skill tetap mengikuti bintang hero.
+- Gerak dan jarak serangan dasar berasal dari role: Striker 3/1, Ranger 3/4, Mage 3/2, Guardian 2/1, Vanguard 3/1, Support 3/3. Serangan dasar Ranger, Mage, dan Support mengabaikan unit sebagai penghalang (crystal tetap memblokir).
+- Skill aktif/pasif yang terbuka sesuai bintang hero ikut bertarung (data di `HERO_TEMPLATES`). Cooldown dihitung per giliran tim. Skill area menampilkan semua hex terdampak sebelum konfirmasi; skill bertanda "mengenai kawan" juga melukai kawan dan caster.
+- Status sederhana berdurasi 1 ronde: Lambat (gerak −1), Terikat (gerak 0), Bisu (tidak bisa skill), Terlindung (damage diterima berkurang). Perisai hilang setelah 1 ronde.
+- Penyederhanaan skill: Dinding Api membentuk 3 hex vertikal dan memberi damage saat lawan berhenti atau terdorong ke hex api; Langkah Api/Langkah Bayang otomatis mendarat di hex terdekat yang bersebelahan dengan target; Pusaran dan Kabut Pelindung berjangkauan 3.
+- **HP crystal:** pilihan Standar/Panjang = 32/48 × 10 × rata-rata (ATK hero ÷ ATK dasar role) tim. Stat Setara menghasilkan 320/480; tim yang lebih kuat mendapat crystal lebih tebal sehingga jumlah serangan yang diperlukan tetap setara.
+- Simulasi pemain pasif vs bot (8 hero): crystal pemain jatuh pada ronde 4–5 di kedua mode.
+
 ### Termasuk
 
 - Campaign offline/single-player saja.
@@ -312,4 +323,6 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 3. `prisma db push --accept-data-loss` ke skema bintang (kolom Dust yang sudah nol dihapus).
 4. Jalankan seed (`prisma db seed`) untuk template hero.
 
-**Fase B (berikutnya):** prototipe hex memakai 8 hero pilihan dari koleksi pemain, dengan mode "stat setara" untuk uji taktik; kemudian campaign hex, peta, objektif, dan simpan state di server. Duel/PvP dievaluasi setelah campaign terbukti.
+**Fase B (selesai, menunggu approval angka kerja):** `lib/hex-battle.ts` menerima `HexUnitSpec` (role, elemen, HP/ATK, skill, pasif) dan menjalankan skill, status, perisai, hazard, elemen, serta bot yang menilai skill. `lib/hex-heroes.ts` mengubah kartu pemain menjadi unit (Stat Hero/Stat Setara) dan menghitung HP crystal. Efek pertarungan setiap skill disimpan pada `HeroSkill.battle`/`battlePassive` di `lib/game-data.ts`. Pertarungan tetap berjalan di klien tanpa API/skema baru. Tes: `scripts/hex-battle-regression.ts`.
+
+**Berikutnya:** campaign hex dengan lawan yang dirancang, peta, objektif, reward XP/bahan, dan simpan state di server. Duel/PvP dievaluasi setelah campaign terbukti.

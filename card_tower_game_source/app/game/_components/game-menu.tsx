@@ -14,7 +14,7 @@ export default function GameMenu() {
   }, []);
 
   const menus = [
-    { label: 'Prototipe Hex', icon: Hexagon, href: '/game/hex-prototype', desc: 'Uji taktik turn-based' },
+    { label: 'Pertarungan Hex', icon: Hexagon, href: '/game/hex-prototype', desc: 'Bertarung dengan hero Anda' },
     { label: 'Store', icon: Store, href: '/game/store', desc: 'Gacha & Merchant' },
     { label: 'Character List', icon: BookOpen, href: '/game/characters', desc: 'Info karakter & tim' },
     { label: 'Bag', icon: Backpack, href: '/game/bag', desc: 'Resource' },
