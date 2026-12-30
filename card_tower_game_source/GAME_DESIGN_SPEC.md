@@ -1,6 +1,6 @@
 # Spesifikasi Desain Game — Menara Hex
 
-**Versi:** 0.13
+**Versi:** 0.14
 **Status:** Draft desain utama; vertical slice kecil disetujui untuk uji internal
 **Cakupan:** Aturan inti, pertarungan crystal, karakter, progresi, narasi, dan batas prototipe
 
@@ -179,17 +179,23 @@ Setiap template karakter mendefinisikan nama/cerita, role, elemen, **bintang awa
 - Saat naik bintang, level kembali ke 1 tetapi stat yang sudah diperoleh **tidak berkurang**. Stat dihitung dari riwayat bintang awal hingga bintang/level saat ini, bukan hanya dari bintang/level saat ini.
 - **Kekuatan relatif:** pada bintang dan level saat ini yang sama, karakter dengan bintang awal lebih tinggi selalu sedikit lebih kuat; usaha menaikkan karakter berbintang awal rendah mempersempit jarak tetapi tidak melampauinya. Stat dasar dan pertumbuhan dikalibrasi per bintang awal untuk menjaga hubungan ini.
 - **Skill aktif:** setiap unit tetap hanya melakukan satu aksi per giliran. Skill aktif memakai cooldown dalam giliran tim sendiri (usulan 2–4); serangan dasar selalu tersedia. Skill baru dikonsumsi hanya setelah target dikonfirmasi.
-- Pemetaan template lama tetap diusulkan sebagai `R = 1★`, `SR = 2★`, dan `SSR = 3★`.
-- Material peningkatan bintang dapat diperoleh dari campaign/progres. Duplikat dapat dikonversi menjadi material tambahan, tetapi bukan syarat wajib.
-- Angka pertumbuhan statistik, biaya material, dan XP belum dikunci. Jangan memindahkan nilai sintesis lama secara otomatis tanpa aturan migrasi yang disetujui.
+- **Keputusan owner (Fase A):** sistem R/SR/SSR dihapus seluruhnya. Semua karakter dibuat ulang dengan konsep bintang; tidak ada pemetaan template lama.
+- **Angka kerja (dapat di-tuning):**
+  - Stat = base role × pengali bintang awal × (1 + 1% × total level yang pernah dicapai). Pengali bintang awal 1★–7★: 1; 1,1; 1,32; 1,716; 2,4024; 3,6036; 5,76576. Pembulatan hanya di akhir sehingga bintang awal lebih tinggi tidak pernah kalah karena pembulatan.
+  - Batas level: 1★ 10, 2★ 20 … 7★ 70, 7★ Prime 99.
+  - Batas bintang: bintang awal 1★/2★ → 4★, 3★ → 5★, 4★/5★ → 6★, 6★ → 7★, 7★ → 7★ Prime.
+  - Naik level: 5 × bintang × level saat ini (gold). Naik bintang: 100 × bintang² Dust, wajib level maksimum; level kembali ke 1, stat tetap.
+  - Lebur duplikat → Dust menurut bintang awal: 20/40/100/250/1000/3000/10000. Satu salinan tiap karakter selalu disisakan; karakter di tim tidak dapat dilebur.
+- Pasif non-tempur karakter 1★/2★ (XP, gold, diskon) baru berupa deskripsi; efeknya diaktifkan bersama campaign hex.
 
 ### 7.3 Gacha dan ekonomi
 
-- Gacha/koleksi dipertahankan sebagai cara memperoleh karakter.
-- Sebelum implementasi, tinjau ulang peluang efektif, kuota karakter, duplikat, dan material promosi agar tooltip peluang cocok dengan hasil sebenarnya.
-- Jangan menghapus kartu, serial, histori kepemilikan, atau progres pemain lama saat migrasi.
-- Pemain baru perlu dapat membentuk tim yang sah. Usulan awal: akses ke setidaknya delapan karakter berbeda sebelum match yang membutuhkan tim penuh; cara pemberian (starter, pilihan, atau progres tutorial) masih perlu approval.
-- Tidak ada angka harga, pity, rate, atau monetisasi baru yang disetujui dalam spesifikasi ini.
+- Gacha/koleksi dipertahankan sebagai cara memperoleh karakter. **Peluang bintang awal (disetujui owner):** 1★ 40%, 2★ 30%, 3★ 20%, 4★ 9,9%, 5★ 0,099%, 6★ 0,0009%, 7★ 0,0001%. Jika bintang hasil undian tidak memiliki karakter tersedia (kuota habis), undian turun ke bintang lebih rendah.
+- Harga: gacha 1 = 100 gold, paket 10 = 900 gold. **Setiap pemain (baru dan lama) mendapat 5 paket awal gratis berisi 10 karakter.** Belum ada pity.
+- Tim berisi 1–8 karakter unik (satu salinan per karakter).
+- Roster peluncuran: 16 karakter — 4×1★, 4×2★, 4×3★, dan masing-masing satu 4★, 5★, 6★, 7★.
+- **Migrasi kartu lama (disetujui owner):** semua kartu R/SR/SSR dikonversi menjadi gold (R 100, SR 300, SSR 1000, + 50 per level kartu), lalu kartu, histori, dan template lama dihapus. Tim dan state campaign lama di-reset. Taruhan koin duel yang masih terbuka dikembalikan.
+- Campaign kartu lama, Duel, dan Ruang Sintesis dipensiunkan dan diganti Ruang Peningkatan (naik level, naik bintang, lebur).
 
 ## 8. Narasi dan struktur campaign
 
@@ -270,22 +276,23 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 
 ### Sebelum campaign penuh
 
-1. Cara pemain baru memperoleh akses ke delapan karakter berbeda: paket starter, pilihan karakter, atau progres tutorial.
+1. ~~Cara pemain baru memperoleh delapan karakter berbeda~~ — diputuskan: 5 paket awal gratis.
 2. Apakah baseline movement SPD (`2/3/4` hex) dan peta radius 5 cukup untuk uji pertama, atau perlu layout/range berbeda.
 
 ### Setelah vertical slice
 
 3. HP crystal dan damage final, biaya energi, range karakter, serta tuning durasi match berdasarkan hasil simulasi.
-4. Pemetaan final rarity ke bintang awal (`R=1★`, `SR=2★`, `SSR=3★` masih usulan), batas level `1★`–`7★`, angka pertumbuhan statistik, XP, dan biaya material.
+4. Tuning final angka pertumbuhan statistik, XP, biaya gold/Dust, dan sumber Dust/Gems dari campaign hex (angka kerja di §7.2).
 5. Role final, chart dan besar matchup elemen, serta pengecualian AoE atau skill yang dapat menembus blocker.
-6. Kompensasi/migrasi progres pemain lama dan perubahan rate/kuota gacha.
+6. Pity gacha dan kuota karakter langka.
 
 ## 13. Dampak teknis
 
-Vertical slice dibuat terpisah dari pertarungan campaign kartu yang sudah ada agar data dan alur lama tidak berubah. Implementasi berikut tetap memerlukan desain/migrasi terpisah setelah vertical slice dievaluasi:
+**Fase A (selesai):** `lib/game-data.ts` menjadi sumber data 16 hero dan rumus progresi; skema `CharacterTemplate`/`OwnedCard`/`User` memakai `startStar`, `element`, `skills`, `star`, dan `starterPacks`. Campaign kartu, Duel, Sintesis, `battle-engine`, dan `duel-service` dihapus. API baru: gacha bintang + paket awal, `/api/game/upgrade`. Validasi tim 1–8 karakter unik di `lib/game-guards.ts`. Tes: `scripts/hero-progress-regression.ts`.
 
-- Ganti batas tim 1–4 dan validasi kartu di `lib/game-guards.ts` dengan aturan 8 karakter unik.
-- Rancang ulang posisi depan/belakang dan aturan damage di `lib/battle-engine.ts` menjadi koordinat hex, movement, target range, line of sight, crystal HP, dan timeout.
-- Ubah campaign state/API agar menyimpan peta, posisi, objektif, fase tim, dan ronde.
-- Bangun ulang UI campaign untuk papan hex, placement, range preview, line of sight, dan crystal status.
-- Setelah campaign terbukti, evaluasi aturan sama untuk duel/PvP dan migrasi model/data secara terpisah.
+**Urutan migrasi database (wajib, per database):**
+1. `npx tsx --require dotenv/config scripts/convert-legacy-cards.ts` (dry run), lalu ulangi dengan `--apply` — masih di skema lama.
+2. `prisma db push` ke skema bintang.
+3. Jalankan seed (`prisma db seed`) untuk template hero.
+
+**Fase B (berikutnya):** prototipe hex memakai 8 hero pilihan dari koleksi pemain, dengan mode "stat setara" untuk uji taktik; kemudian campaign hex, peta, objektif, dan simpan state di server. Duel/PvP dievaluasi setelah campaign terbukti.

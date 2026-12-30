@@ -1,8 +1,28 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Users, ChevronDown, ChevronUp } from 'lucide-react';
-import { getTierColor, getTierBg } from '@/lib/game-data';
+import { ArrowLeft, Users, ChevronDown, ChevronUp, Lock } from 'lucide-react';
+import {
+  MAX_STAR_BY_START, STAR_LEVEL_CAPS, TEAM_SIZE, getStarColor, heroStats, isSkillUnlocked, starLabel, type HeroSkill,
+} from '@/lib/game-data';
+
+export function SkillList({ skills, star }: { skills: HeroSkill[]; star?: number }) {
+  return (
+    <ul className="space-y-1">
+      {skills.map(skill => {
+        const locked = star !== undefined && !isSkillUnlocked(skill, star);
+        return (
+          <li key={skill.name} className={locked ? 'text-muted-foreground' : ''}>
+            {locked && <Lock className="inline w-3 h-3 mr-1" />}
+            <strong>{skill.kind === 'active' ? 'Aktif' : 'Pasif'}: {skill.name}</strong>
+            {skill.cooldown ? ` (cooldown ${skill.cooldown})` : ''} — {skill.desc}
+            {star === undefined || locked ? <span className="text-muted-foreground"> [terbuka di {starLabel(skill.unlockStar)}]</span> : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export default function CharactersClient() {
   const router = useRouter();
@@ -14,18 +34,19 @@ export default function CharactersClient() {
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
-    fetch('/api/game/templates').then(r => r.json()).then(d => setTemplates(d ?? [])).catch(() => {});
-    fetch('/api/game/cards').then(r => r.json()).then(d => setMyCards(d ?? [])).catch(() => {});
+    fetch('/api/game/templates').then(r => r.json()).then(d => setTemplates(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch('/api/game/cards').then(r => r.json()).then(d => setMyCards(Array.isArray(d) ? d : [])).catch(() => {});
     fetch('/api/game/me').then(r => r.json()).then(d => {
       try { setTeamIds(JSON.parse(d?.teamSlots ?? '[]')); } catch { setTeamIds([]); }
     }).catch(() => {});
   }, []);
 
-  const toggleTeam = (cardId: string) => {
+  const teamTemplates = new Set(myCards.filter(c => teamIds.includes(c.id)).map(c => c.templateId));
+  const toggleTeam = (card: any) => {
     setTeamIds(prev => {
-      if (prev.includes(cardId)) return prev.filter(id => id !== cardId);
-      if (prev.length >= 4) return prev;
-      return [...prev, cardId];
+      if (prev.includes(card.id)) return prev.filter(id => id !== card.id);
+      if (prev.length >= TEAM_SIZE || teamTemplates.has(card.templateId)) return prev;
+      return [...prev, card.id];
     });
   };
 
@@ -44,6 +65,8 @@ export default function CharactersClient() {
   };
 
   const owned = (tplId: string) => myCards.filter((c: any) => c?.templateId === tplId);
+  const sorted = [...templates].sort((a, b) => b.startStar - a.startStar || a.name.localeCompare(b.name));
+  const sortedCards = [...myCards].sort((a, b) => b.star - a.star || b.level - a.level);
 
   return (
     <div className="min-h-screen bg-background p-4 max-w-lg mx-auto">
@@ -51,21 +74,20 @@ export default function CharactersClient() {
         <ArrowLeft className="w-4 h-4" /> Kembali
       </button>
       <h1 className="text-lg font-bold font-display mb-2">Character List</h1>
-      <p className="text-xs text-muted-foreground mb-4">Ketuk karakter untuk detail. Kelola tim di bawah.</p>
+      <p className="text-xs text-muted-foreground mb-4">Bintang awal menentukan batas bintang dan skill. Ketuk karakter untuk detail.</p>
 
-      {/* Templates */}
       <div className="space-y-2 mb-6">
-        {templates.map((t: any) => {
-          const ownedCards = owned(t?.id);
-          const isExpanded = expanded === t?.id;
+        {sorted.map((t: any) => {
+          const ownedCards = owned(t.id);
+          const isExpanded = expanded === t.id;
           return (
-            <div key={t?.id} className={`rounded border p-3 ${getTierBg(t?.tier)}`}>
-              <button onClick={() => setExpanded(isExpanded ? null : t?.id)} className="w-full text-left">
+            <div key={t.id} className="rounded border border-border bg-card p-3">
+              <button onClick={() => setExpanded(isExpanded ? null : t.id)} className="w-full text-left">
                 <div className="flex justify-between items-center">
                   <div>
-                    <span className={`text-sm font-bold ${getTierColor(t?.tier)}`}>[{t?.tier}]</span>{' '}
-                    <span className="text-sm font-medium">{t?.name}</span>{' '}
-                    <span className="text-xs text-muted-foreground">— {t?.title}</span>
+                    <span className={`text-sm font-bold ${getStarColor(t.startStar)}`}>{starLabel(t.startStar)}</span>{' '}
+                    <span className="text-sm font-medium">{t.name}</span>{' '}
+                    <span className="text-xs text-muted-foreground">— {t.title}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-mono">{ownedCards.length}x</span>
@@ -75,31 +97,25 @@ export default function CharactersClient() {
               </button>
               {isExpanded && (
                 <div className="mt-2 text-xs space-y-1">
-                  <p><strong>Peran:</strong> {t?.role} • <strong>Benua:</strong> {t?.continent}</p>
-                  <p><strong>HP:</strong> {t?.baseHp} • <strong>ATK:</strong> {t?.baseAtk} • <strong>SPD:</strong> {t?.baseSpd}</p>
-                  <p><strong>Serangan Dasar:</strong> {t?.basicAttack}</p>
-                  <p><strong>Skill:</strong> {t?.skillName} ({t?.skillCost} energi) — {t?.skillDesc}</p>
-                  <p><strong>Pasif:</strong> {t?.passiveName} — {t?.passiveDesc}</p>
-                  <p className="text-muted-foreground italic">{t?.story}</p>
-                  {(t?.globalQuota ?? -1) > 0 && (
-                    <p className="text-yellow-500">Kuota: {t?.mintedCount ?? 0}/{t?.globalQuota} tercetak</p>
-                  )}
+                  <p><strong>Role:</strong> {t.role} • <strong>Elemen:</strong> {t.element} • <strong>Benua:</strong> {t.continent}</p>
+                  <p><strong>Bintang:</strong> {starLabel(t.startStar)} → maks. {starLabel(MAX_STAR_BY_START[t.startStar])}</p>
+                  <p><strong>HP:</strong> {t.baseHp} • <strong>ATK:</strong> {t.baseAtk} • <strong>Gerak:</strong> {t.movement} • <strong>Jangkauan:</strong> {t.range}</p>
+                  <p><strong>Serangan Dasar:</strong> {t.basicAttack}</p>
+                  <SkillList skills={t.skills ?? []} />
+                  <p className="text-muted-foreground italic">{t.story}</p>
                   {ownedCards.length > 0 && (
                     <div className="mt-2">
-                      <p className="font-medium">Kartu dimiliki:</p>
-                      {ownedCards.map((c: any) => (
-                        <div key={c?.id} className="flex items-center gap-2 p-1 rounded bg-background/50">
-                          <span className="font-mono text-xs">
-                            Lv.{c?.level ?? 1}{c?.serialNumber ? ` #${c.serialNumber}/${t?.globalQuota}` : ''}
-                          </span>
-                          <span className="text-xs">HP+{c?.bonusHp ?? 0} ATK+{c?.bonusAtk ?? 0} SPD+{c?.bonusSpd ?? 0}</span>
-                          {c?.locked && <span className="text-xs text-destructive">🔒</span>}
-                          {/* Owner history */}
-                          {(c?.ownerHistory ?? []).length > 0 && (
-                            <span className="text-xs text-muted-foreground">({(c?.ownerHistory ?? []).length} riwayat)</span>
-                          )}
-                        </div>
-                      ))}
+                      <p className="font-medium">Dimiliki:</p>
+                      {ownedCards.map((c: any) => {
+                        const stats = heroStats(t, c.star, c.level);
+                        return (
+                          <div key={c.id} className="flex items-center gap-2 p-1 rounded bg-background/50 font-mono">
+                            <span className={getStarColor(c.star)}>{starLabel(c.star)}</span>
+                            Lv.{c.level}/{STAR_LEVEL_CAPS[c.star]} • HP {stats.hp} • ATK {stats.atk}
+                            {c.locked && <span className="text-destructive">🔒</span>}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -109,25 +125,28 @@ export default function CharactersClient() {
         })}
       </div>
 
-      {/* Team management */}
       <div className="border-t border-border pt-4">
-        <h2 className="text-sm font-bold mb-2 flex items-center gap-1"><Users className="w-4 h-4" /> Atur Tim (maks 4)</h2>
+        <h2 className="text-sm font-bold mb-2 flex items-center gap-1"><Users className="w-4 h-4" /> Atur Tim (maks {TEAM_SIZE}, karakter unik)</h2>
         {msg && <p className="text-xs mb-2 p-2 rounded bg-card border border-border">{msg}</p>}
+        {!myCards.length && <p className="text-xs text-muted-foreground mb-2">Belum punya karakter. Buka paket di Store.</p>}
         <div className="space-y-1 mb-3">
-          {myCards.map((c: any) => (
-            <label key={c?.id} className="flex items-center gap-2 text-xs p-2 rounded bg-card border border-border cursor-pointer">
-              <input type="checkbox" disabled={saving || c.locked} checked={teamIds.includes(c?.id)}
-                onChange={() => toggleTeam(c?.id)}
-                className="rounded" />
-              <span className={getTierColor(c?.template?.tier ?? 'R')}>[{c?.template?.tier}]</span>
-              {c?.template?.name} Lv.{c?.level ?? 1}
-              {c?.locked && <span className="text-destructive">🔒</span>}
-            </label>
-          ))}
+          {sortedCards.map((c: any) => {
+            const selected = teamIds.includes(c.id);
+            const blocked = !selected && (teamIds.length >= TEAM_SIZE || teamTemplates.has(c.templateId));
+            return (
+              <label key={c.id} className="flex items-center gap-2 text-xs p-2 rounded bg-card border border-border cursor-pointer">
+                <input type="checkbox" disabled={saving || c.locked || blocked} checked={selected}
+                  onChange={() => toggleTeam(c)} className="rounded" />
+                <span className={getStarColor(c.star)}>{starLabel(c.star)}</span>
+                {c.template?.name} Lv.{c.level} • {c.template?.role} • {c.template?.element}
+                {c.locked && <span className="text-destructive">🔒</span>}
+              </label>
+            );
+          })}
         </div>
         <button onClick={saveTeam} disabled={saving || teamIds.length === 0}
           className="w-full py-2 rounded bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
-          {saving ? 'Menyimpan...' : `Simpan Tim (${teamIds.length}/4)`}
+          {saving ? 'Menyimpan...' : `Simpan Tim (${teamIds.length}/${TEAM_SIZE})`}
         </button>
       </div>
     </div>

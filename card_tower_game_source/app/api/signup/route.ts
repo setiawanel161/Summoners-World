@@ -19,6 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Email sudah terdaftar' }, { status: 409 });
     }
     const hashed = await bcrypt.hash(password, 10);
+    // New players receive starter gacha packs (User.starterPacks default) instead of fixed cards.
     const user = await prisma.user.create({
       data: {
         email,
@@ -32,25 +33,6 @@ export async function POST(request: Request) {
         teamSlots: '[]',
         role: 'player',
       },
-    });
-
-    // Give starter cards: 4 R-tier cards
-    const starterTemplates = ['rok', 'drak', 'shin', 'vesta'];
-    for (const tid of starterTemplates) {
-      await prisma.ownedCard.create({
-        data: {
-          templateId: tid,
-          ownerId: user.id,
-        },
-      });
-    }
-
-    // Set initial team
-    const cards = await prisma.ownedCard.findMany({ where: { ownerId: user.id } });
-    const teamIds = cards.map((c: any) => c.id);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { teamSlots: JSON.stringify(teamIds) },
     });
 
     return NextResponse.json({ success: true, userId: user.id });

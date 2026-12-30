@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Sparkles, ShoppingBag, Lock } from 'lucide-react';
-import { GACHA_COST, PACK_COST, PACK_SIZE, TIER_GACHA_RATES } from '@/lib/game-data';
+import { GACHA_COST, PACK_COST, PACK_SIZE, STAR_GACHA_RATES, getStarColor, starLabel } from '@/lib/game-data';
 
 export default function StoreClient() {
   const router = useRouter();
@@ -12,22 +12,29 @@ export default function StoreClient() {
   const [merchantItems, setMerchantItems] = useState<any[]>([]);
   const [msg, setMsg] = useState('');
   const [templates, setTemplates] = useState<any[]>([]);
+  const [starterPacks, setStarterPacks] = useState(0);
+
+  const loadMe = () => fetch('/api/game/me').then(r => r.json()).then(d => setStarterPacks(d?.starterPacks ?? 0)).catch(() => {});
 
   useEffect(() => {
+    loadMe();
     fetch('/api/game/merchant').then(r => r.json()).then(d => setMerchantItems(d ?? [])).catch(() => {});
     fetch('/api/game/templates').then(r => r.json()).then(d => setTemplates(d ?? [])).catch(() => {});
   }, []);
 
   const doGacha = async (type: string) => {
     setLoading(true); setResults(null); setMsg('');
-    const res = await fetch('/api/game/gacha', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type }),
-    });
-    const data = await res.json();
-    if (data?.error) setMsg(data.error);
-    else setResults(data?.results ?? []);
-    setLoading(false);
+    try {
+      const res = await fetch('/api/game/gacha', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type }), signal: AbortSignal.timeout(20000),
+      });
+      const data = await res.json();
+      if (data?.error) setMsg(data.error);
+      else setResults(data?.results ?? []);
+      await loadMe();
+    } catch (error) { console.error('gacha', error); setMsg('Gacha gagal. Muat ulang halaman.'); }
+    finally { setLoading(false); }
   };
 
   const buyMerchant = async (itemId: string) => {
@@ -69,14 +76,20 @@ export default function StoreClient() {
       {tab === 'gacha' && (
         <div className="space-y-4">
           <div className="text-xs text-muted-foreground space-y-1">
-            <p>Peluang: R {(TIER_GACHA_RATES['R'] * 100)}% • SR {(TIER_GACHA_RATES['SR'] * 100)}% • SSR {(TIER_GACHA_RATES['SSR'] * 100)}%</p>
+            <p>Peluang bintang awal: {STAR_GACHA_RATES.map(r => `${starLabel(r.star)} ${r.label}`).join(' • ')}</p>
             <div className="mt-2">
               <p className="font-medium text-foreground">Sisa Kuota Global (kartu terbatas):</p>
               {templates.filter((t: any) => (t?.globalQuota ?? -1) > 0).map((t: any) => (
-                <p key={t.id}>{t.name} [{t.tier}]: {Math.max(0, (t?.globalQuota ?? 0) - (t?.mintedCount ?? 0))}/{t.globalQuota}</p>
+                <p key={t.id}>{t.name} [{starLabel(t.startStar)}]: {Math.max(0, (t?.globalQuota ?? 0) - (t?.mintedCount ?? 0))}/{t.globalQuota}</p>
               ))}
             </div>
           </div>
+          {starterPacks > 0 && (
+            <button onClick={() => doGacha('starter')} disabled={loading}
+              className="w-full py-2 rounded bg-secondary text-secondary-foreground text-sm font-medium disabled:opacity-50">
+              Buka Paket Awal Gratis ({PACK_SIZE} karakter • {starterPacks} tersisa)
+            </button>
+          )}
           <div className="flex gap-2">
             <button onClick={() => doGacha('single')} disabled={loading}
               className="flex-1 py-2 rounded bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
@@ -92,10 +105,8 @@ export default function StoreClient() {
               <p className="text-xs font-medium">Hasil:</p>
               {results.map((r: any, i: number) => (
                 <div key={i} className="text-xs p-2 rounded bg-card border border-border">
-                  <span className={r?.tier === 'SSR' ? 'text-yellow-500 font-bold' : r?.tier === 'SR' ? 'text-purple-400 font-bold' : 'text-blue-400'}>
-                    [{r?.tier}]
-                  </span>{' '}
-                  {r?.name ?? 'Kartu'}
+                  <span className={`font-bold ${getStarColor(r?.startStar ?? 1)}`}>{starLabel(r?.startStar ?? 1)}</span>{' '}
+                  {r?.name ?? 'Karakter'}
                   {r?.serial ? ` #${r.serial}` : ''}
                 </div>
               ))}

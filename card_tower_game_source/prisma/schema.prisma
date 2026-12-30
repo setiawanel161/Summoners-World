@@ -21,6 +21,7 @@ model User {
   campaignFloor Int       @default(1)
   campaignBattle String   @default("{}")
   teamSlots     String    @default("[]")
+  starterPacks  Int       @default(5)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   role          String    @default("player")
@@ -79,17 +80,15 @@ model CharacterTemplate {
   name        String
   title       String
   continent   String
-  tier        String
+  startStar   Int
   role        String
+  element     String
   baseHp      Int
   baseAtk     Int
-  baseSpd     Int
+  movement    Int
+  range       Int
   basicAttack String
-  skillName   String
-  skillDesc   String
-  skillCost   Int
-  passiveName String
-  passiveDesc String
+  skills      Json
   story       String
   globalQuota Int     @default(-1)
   mintedCount Int     @default(0)
@@ -102,10 +101,9 @@ model OwnedCard {
   templateId    String
   ownerId       String?
   serialNumber  Int?
+  // Current star; 8 means 7★ Prime. Level resets to 1 on promotion while stats carry over.
+  star          Int      @default(1)
   level         Int      @default(1)
-  bonusHp       Int      @default(0)
-  bonusAtk      Int      @default(0)
-  bonusSpd      Int      @default(0)
   locked        Boolean  @default(false)
   obtainedAt    DateTime @default(now())
 

@@ -11,7 +11,7 @@ export async function GET() {
     select: {
       id: true, email: true, name: true, continent: true,
       coins: true, gems: true, dust: true, campaignFloor: true,
-      teamSlots: true, role: true,
+      teamSlots: true, starterPacks: true, role: true,
     },
   });
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });

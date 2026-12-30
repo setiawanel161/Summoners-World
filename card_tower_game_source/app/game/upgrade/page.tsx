@@ -1,9 +1,9 @@
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
-import SynthesisClient from './_components/synthesis-client';
+import UpgradeClient from './_components/upgrade-client';
 
-export default async function SynthesisPage() {
+export default async function UpgradePage() {
   const session = await auth();
   if (!session?.user) redirect('/login');
-  return <SynthesisClient />;
+  return <UpgradeClient />;
 }

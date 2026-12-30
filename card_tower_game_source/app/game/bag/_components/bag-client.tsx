@@ -12,9 +12,10 @@ export default function BagClient() {
   }, []);
 
   const resources = [
-    { name: 'Koin', emoji: '🪙', value: user?.coins ?? 0, desc: 'Mata uang utama. Digunakan untuk gacha, membeli resource, dan taruhan duel.' },
-    { name: 'Gems', emoji: '💎', value: user?.gems ?? 0, desc: 'Mata uang premium. Didapat dari bos campaign.' },
-    { name: 'Dust', emoji: '✨', value: user?.dust ?? 0, desc: 'Material sintesis. Digunakan untuk meningkatkan kartu.' },
+    { name: 'Gold', emoji: '🪙', value: user?.coins ?? 0, desc: 'Mata uang utama. Digunakan untuk gacha, Merchant, dan menaikkan level karakter.' },
+    { name: 'Paket Awal', emoji: '🎁', value: user?.starterPacks ?? 0, desc: 'Paket gacha gratis berisi 10 karakter. Buka di Store.' },
+    { name: 'Gems', emoji: '💎', value: user?.gems ?? 0, desc: 'Mata uang premium. Sumber perolehan akan ditentukan bersama mode campaign hex.' },
+    { name: 'Dust', emoji: '✨', value: user?.dust ?? 0, desc: 'Material naik bintang. Didapat dengan melebur karakter duplikat.' },
   ];
 
   return (
@@ -39,7 +40,6 @@ export default function BagClient() {
 
       <div className="mt-6 p-3 rounded bg-card border border-border">
         <p className="text-xs text-muted-foreground">
-          <strong>Lantai Campaign:</strong> {user?.campaignFloor ?? 1}<br />
           <strong>Benua:</strong> {user?.continent ?? '...'}
         </p>
       </div>
