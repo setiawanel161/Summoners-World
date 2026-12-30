@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
-import { Sword, Store, Users, BookOpen, Backpack, FlaskConical, LogOut } from 'lucide-react';
+import { Sword, Store, Users, BookOpen, Backpack, FlaskConical, Hexagon, LogOut } from 'lucide-react';
 
 export default function GameMenu() {
   const { data: session } = useSession();
@@ -15,6 +15,7 @@ export default function GameMenu() {
 
   const menus = [
     { label: 'Campaign', icon: Sword, href: '/game/campaign', desc: 'Mendaki menara' },
+    { label: 'Prototipe Hex', icon: Hexagon, href: '/game/hex-prototype', desc: 'Uji taktik turn-based' },
     { label: 'Store', icon: Store, href: '/game/store', desc: 'Gacha & Merchant' },
     { label: 'Duel', icon: Users, href: '/game/duel', desc: 'Lawan pemain lain' },
     { label: 'Character List', icon: BookOpen, href: '/game/characters', desc: 'Info karakter' },

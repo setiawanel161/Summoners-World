@@ -1,0 +1,278 @@
+# Spesifikasi Desain Game — Menara Hex
+
+**Versi:** 0.12
+**Status:** Draft desain utama; vertical slice kecil disetujui untuk uji internal
+**Cakupan:** Aturan inti, pertarungan crystal, karakter, progresi, narasi, dan batas prototipe
+
+## 1. Ringkasan eksekutif
+
+Menara Hex adalah tactical RPG turn-based di papan hex. Dua tim yang masing-masing terdiri dari hingga delapan karakter bertarung untuk menghancurkan crystal lawan sambil menjaga crystal sendiri. Karakter adalah tokoh individual dengan identitas, cerita, role, elemen, bintang, level, skill, dan pasif—bukan pasukan generik yang dibawahi komandan.
+
+Mengalahkan unit lawan membantu membuka jalur serang, tetapi **bukan kondisi menang**. Pertahanan utama crystal berasal dari posisi unit, rintangan, dan garis pandang, bukan dari shield atau pemulihan crystal.
+
+Dokumen ini mencatat arah yang sudah disetujui owner dan menandai parameter angka sebagai usulan playtest. Vertical slice kecil memakai aturan sementara untuk menguji loop inti; angka dan kebijakan bot bukan keputusan balance final.
+
+## 2. Keputusan owner yang sudah dikunci
+
+- Satu tim memiliki **8 unit**.
+- Pertarungan memakai giliran bergantian **per tim**.
+- Urutan fase tetap selama satu match; pihak yang mulai lebih dulu berganti antar-match.
+- Tujuan utama adalah **menghancurkan crystal lawan**, bukan menghabisi semua unit.
+- Pemain dapat menyerang crystal jika unit berada dalam jangkauan serangnya.
+- Serangan dasar dan skill single-target dapat menargetkan crystal dalam range dan line of sight; AoE hanya menargetkan unit pada uji awal.
+- Pertahanan dilakukan dengan mengatur posisi unit mengelilingi/di antara crystal dan penyerang; aksi bertahan tidak memberi shield atau memulihkan crystal.
+- Unit boleh memilih **Tahan/Pass** untuk mengakhiri aktivasi tanpa bergerak atau memberi efek tambahan.
+- Unit atau medan yang menghalangi garis pandang memblokir serangan langsung, kecuali serangan Ranger dan Mage dalam revisi playtest (§9) dapat melewati unit.
+- Batas **12 ronde** dipakai pada paper test dan slice pertama. Untuk uji berikutnya, pemain memilih **36 atau 48 ronde**. Jika kedua crystal masih bertahan, crystal dengan persentase HP tersisa lebih tinggi menang; jika persentasenya sama, hasilnya draw. Batas final belum ditentukan.
+- Baseline paper test: unit memiliki 10 HP dan serangan dasar memberi 3 damage; crystal memiliki 32 HP. Angka ini hanya untuk paper test, bukan tuning final.
+- Koleksi/gacha dipertahankan sebagai sistem memperoleh karakter.
+- Bintang dan level sama-sama berkontribusi pada progres karakter. Bintang awal menentukan batas bintang maksimal; duplikat tidak diwajibkan untuk progres.
+- Arah narasi adalah chapter orisinal Menara Hex dengan karakter yang memiliki identitas dan arc personal.
+
+## 3. Pilar desain
+
+1. **Crystal adalah objektif yang selalu terlihat.** Pemain paham apa yang harus diserang dan apa yang harus dijaga.
+2. **Posisi menghasilkan pertahanan.** Formasi, blocking, jangkauan, dan garis pandang menentukan apakah lawan dapat menembak crystal.
+3. **Delapan unit tetap mudah dibaca.** Setiap karakter memiliki fungsi dan pola skill yang jelas; tidak ada pasukan bawahan atau unit generik yang harus dikelola.
+4. **Karakter lebih dari statistik.** Role/elemen membantu perencanaan tim, sementara cerita dan motif memberi identitas individual.
+5. **Tidak ada permadeath.** Unit yang kalah keluar dari pertarungan itu; progres karakter tetap aman.
+
+## 4. Alur permainan
+
+1. Pemain memperoleh karakter melalui koleksi/gacha dan progres campaign.
+2. Pemain menyusun tim hingga 8 karakter unik, memeriksa role, elemen, level, bintang, serta jangkauan serangan.
+3. Kedua pihak menempatkan unit di zona deployment masing-masing.
+4. Tim bergantian mengaktifkan unit dan berusaha membuka jalur ke crystal lawan sambil menutup jalur ke crystal sendiri.
+5. Pertarungan berakhir saat satu crystal hancur atau batas ronde tercapai.
+6. Campaign memberi reward, progres karakter, dan bagian cerita berikutnya.
+
+## 5. Aturan pertarungan
+
+### 5.1 Papan dan penempatan
+
+- Papan terdiri dari hex menggunakan koordinat axial `(q, r)` untuk pengukuran jarak dan pemilihan target.
+- Satu karakter menempati satu hex. Saat bergerak, karakter hanya boleh melewati hex yang ditempati unit kawan selama masih dalam movement range dan tidak boleh berhenti pada hex yang ditempati unit lain. Hex unit lawan dan crystal tidak bisa dilewati.
+- Setiap pihak memiliki satu crystal pada hex objektif di zona belakangnya. Crystal menempati satu hex dan tidak bergerak.
+- Unit dan crystal tidak berbagi hex. Hex crystal tidak dapat dilalui.
+- Tidak ada baris depan/belakang wajib. Semua unit memakai ukuran jarak yang sama; role atau skill dapat memberi pengecualian garis pandang.
+- **Ukuran peta awal yang disarankan untuk playtest:** hex berbentuk radius 5 (91 hex), dengan zona deployment pada sisi berlawanan. Posisi crystal harus cukup jauh agar unit tidak bisa menyerangnya pada ronde pertama.
+
+### 5.2 Jarak dan garis pandang
+
+- Jarak hex dihitung dengan rumus axial:
+  `distance = (|dq| + |dr| + |dq + dr|) / 2`.
+- Serangan langsung hanya legal jika target berada dalam range karakter/skill dan garis pandang terbuka.
+- Untuk memeriksa garis pandang, tarik ray lurus dari pusat hex penyerang ke pusat hex target. **Vertical slice memakai supercover:** setiap hex yang disentuh ray dihitung; blocker pada salah satu hex yang tersentuh—termasuk tie di batas dua hex—menghalangi serangan. Hex awal penyerang dan hex target dikecualikan.
+- Supercover adalah aturan kerja untuk vertical slice, konsisten dengan paper test; hasil playtest masih dapat mengubah aturan final.
+- Hex awal penyerang dan hex target tidak dianggap penghalang.
+- Serangan melee tetap memerlukan adjacency sesuai range skill, tetapi tidak dapat menyerang melewati unit di hex antara.
+- Skill area/indirect hanya mengabaikan penghalang jika deskripsi skill menyatakannya. Crystal hanya dapat menjadi target skill yang secara eksplisit mendukung target crystal.
+- Zona kontrol, elevasi, dan efek terrain kompleks **tidak termasuk aturan awal**.
+
+### 5.3 Fase ronde dan aktivasi
+
+- Satu ronde terdiri dari satu fase untuk setiap tim.
+- Pada fase tim, semua unit hidup yang belum bertindak dapat diaktifkan satu kali, dalam urutan pilihan pemain.
+- Unit tidak bisa diaktifkan dua kali pada ronde yang sama.
+- Ronde baru dimulai setelah kedua tim menyelesaikan fase masing-masing.
+- Urutan fase tidak berubah selama satu match. Pihak yang memulai match berikutnya berganti; pada campaign, skenario dapat menentukan pihak pertama. Ini menghindari satu tim mendapat dua fase berturut-turut saat pergantian ronde.
+- Unit yang kalah tidak lagi dapat diaktifkan. Jika satu tim tidak memiliki unit hidup, tim itu melewatkan fase; pertarungan tetap berlanjut sampai kondisi crystal/timeout terpenuhi.
+
+### 5.4 Aksi unit
+
+Pada uji berikutnya, unit boleh bergerak sekali sebelum memilih satu aksi akhir: serangan dasar, skill, atau Tahan/Pass. Unit dapat langsung memilih aksi akhir tanpa bergerak. Setelah aksi akhir, unit tidak bisa bergerak atau bertindak lagi pada fase tersebut. Mengakhiri fase menerapkan Tahan/Pass ke unit yang belum memilih aksi akhir.
+
+| Aksi | Aturan |
+|---|---|
+| **Bergerak** | Opsional, sebelum aksi akhir. Pindah ke satu hex legal dalam movement range untuk mencari posisi serang atau membentuk garis pertahanan. |
+| **Serangan dasar** | Menyerang satu unit lawan atau crystal yang legal, dalam range dan garis pandang. |
+| **Skill** | Memakai skill aktif karakter. Range, bentuk area, biaya energi, target legal, serta apakah skill dapat mengenai crystal harus ditampilkan jelas. |
+| **Tahan/Pass** | Mengakhiri aktivasi pada posisi saat ini tanpa serangan, shield, heal, atau bonus. Bisa dipilih setelah bergerak. Unit tetap memblokir jalur. |
+
+Tidak ada aksi standar **Guard/Defend** yang menambah shield atau HP crystal. Jika pemain ingin menjaga crystal, ia memindahkan unit untuk memblokir jalur serangan atau memakai Tahan/Pass agar tetap pada posisi. Skill pertahanan khusus hanya memberi efek yang tertulis pada skill; tidak mengubah aturan dasar crystal.
+
+### 5.5 Movement dan serangan: angka playtest awal
+
+Nilai berikut adalah hipotesis untuk playtest, bukan keseimbangan final:
+
+- Movement dasar diturunkan dari SPD: SPD `<=69` bergerak 2 hex, SPD `70–99` bergerak 3 hex, SPD `>=100` bergerak 4 hex.
+- Hex biasa berbiaya 1 movement. Medan sulit dapat berbiaya 2, tetapi medan sulit tidak perlu ada di test map pertama.
+- Serangan melee umumnya memiliki range 1; serangan jarak jauh dan skill memakai range per karakter, umumnya 2–4.
+- Serangan unit dan crystal mengikuti rumus damage karakter/skill yang sama sebagai baseline. Crystal memulai dengan HP yang sama pada kedua sisi.
+- **Baseline paper test yang disetujui:** unit 10 HP, serangan dasar 3 damage, crystal 32 HP. Gunakan nilai yang sama untuk kedua pihak; normalisasi level/bintang agar progresi tidak memengaruhi hasil uji combat.
+- **Slice pertama:** semua unit dinormalisasi ke 10 HP, movement 3, basic attack range 3 dan damage 3. Uji berikutnya memakai profil pada §9 dan tetap membandingkan crystal 32 dan 48 HP.
+- Baseline bukan nilai final. Ukur durasi aktual dan keunggulan pihak pertama; batas ronde bukan target durasi pertandingan.
+
+### 5.6 Crystal dan kondisi akhir
+
+- Setiap crystal memiliki HP sendiri dan dapat ditargetkan langsung jika memenuhi syarat legalitas serangan.
+- Crystal tidak bergerak, tidak menyerang, tidak menyembuhkan dirinya sendiri, dan tidak menerima shield dari aksi bertahan standar.
+- Serangan dasar dan skill single-target dapat menargetkan crystal jika range dan line of sight legal. Untuk uji awal, AoE hanya dapat mengenai unit; crystal bukan target AoE.
+- Saat HP crystal mencapai 0, pemilik crystal kalah dan match langsung berakhir.
+- Unit yang kalah bukan kemenangan otomatis.
+- Jika skill khusus di masa depan dapat mengenai crystal dengan AoE dan menghancurkan kedua crystal sekaligus, hasil sementara yang disarankan adalah draw.
+- Setelah kedua tim menyelesaikan fase pada batas ronde yang dipilih, bandingkan `current HP / max HP` crystal. Persentase lebih tinggi menang; seri tepat berarti draw.
+
+## 6. Peran dan elemen karakter
+
+### 6.1 Role
+
+Role menentukan fungsi, bukan slot atau posisi wajib.
+
+| Role | Fungsi taktis utama |
+|---|---|
+| **Guardian** | Menahan lawan, menjaga jalur menuju crystal, atau memberi perlindungan kepada sekutu. |
+| **Vanguard** | Membuka ruang dan memaksa lawan bereaksi pada garis depan. |
+| **Striker** | Memberi damage tinggi ke satu target/unit kunci. |
+| **Ranger** | Menyerang dari jarak lebih jauh, tetapi rentan ketika jalur tembaknya ditembus. |
+| **Mage** | Skill area atau efek elemen; kuat untuk mengusir unit dari posisi bertahan. |
+| **Support** | Heal/buff/kontrol unit. Tidak dapat memulihkan crystal kecuali ada keputusan desain khusus di masa depan. |
+
+Karakter dapat memiliki subfungsi, tetapi tidak perlu membentuk komposisi wajib seperti jumlah tank atau healer tertentu.
+
+### 6.2 Elemen
+
+Enam elemen awal yang disarankan:
+
+- Siklus: **Api > Angin > Tanah > Air > Api**.
+- Pasangan: **Cahaya dan Bayangan** saling unggul.
+- Keunggulan awal memberi sekitar `+10–15%` damage terhadap unit dengan elemen yang dikalahkan.
+- Tidak ada penalti damage saat menyerang elemen netral/unggul lawan; elemen bukan hard-counter.
+- Bonus matchup elemen tidak berlaku terhadap crystal.
+- Setiap kartu/template mendapat satu elemen tetap. Elemen visual seperti petir dapat menjadi tema skill dalam elemen yang sudah ada, bukan otomatis elemen ketujuh.
+- Chart dan angka final perlu diuji setelah roster dipetakan; nama elemen tidak boleh menjadi pengganti role.
+
+## 7. Karakter, bintang, level, dan koleksi
+
+### 7.1 Identitas unit
+
+Setiap template karakter mendefinisikan nama/cerita, role, elemen, statistik dasar, serangan dasar, satu skill aktif, dan minimal satu pasif. Karakter yang mencapai `7★ Prime` membuka pasif kedua, sehingga memiliki dua pasif. Satu karakter yang sama hanya boleh dipasang sekali dalam satu tim, walaupun pemain memiliki duplikatnya.
+
+### 7.2 Model progresi yang disarankan
+
+- Bintang saat diperoleh adalah **bintang awal** dan menentukan batas progres karakter. Batas maksimum yang ditetapkan owner:
+
+  | Bintang awal | Bintang maksimum |
+  |---|---|
+  | `1★` atau `2★` | `4★` |
+  | `3★` | `5★` |
+  | `4★` atau `5★` | `6★` |
+  | `6★` | `7★ Prime` |
+  | `7★` | `7★ Prime` |
+
+- Karakter yang mulai dari `6★` tetap harus mencapai `7★` terlebih dahulu sebelum dipromosikan ke `7★ Prime`.
+- Pemetaan template yang ada tetap diusulkan sebagai `R = 1★`, `SR = 2★`, dan `SSR = 3★`. Karakter baru dapat dirancang dengan bintang awal yang lebih tinggi.
+- `7★ Prime` adalah tahap khusus dari `7★`, bukan `8★`. Tahap ini membuka **satu pasif tambahan**; total karakter memiliki dua skill pasif.
+- Bintang menentukan batas level/potensi. Level memberi peningkatan statistik di dalam batas tersebut.
+- Batas level usulan per bintang: `1★ = 20`, `2★ = 40`, `3★ = 60`, `4★ = 80`, `5★ = 100`, `6★ = 150`, `7★ = 300`.
+- Asumsi playtest: `7★ Prime` memakai batas level `7★` yang sama (`300`) dan tidak memberi bonus statistik tambahan; nilai Prime berasal dari pasif kedua.
+- Material peningkatan bintang dapat diperoleh dari campaign/progres. Duplikat dapat dikonversi menjadi material tambahan, tetapi bukan syarat wajib.
+- Skill aktif dan pasif pertama tersedia sejak karakter diperoleh. Pasif kedua hanya terbuka pada `7★ Prime`; bintang lain meningkatkan potensi/statistik tanpa mengunci skill identitas.
+- Angka pertumbuhan statistik, biaya material, dan XP belum dikunci. Jangan memindahkan nilai sintesis lama secara otomatis tanpa aturan migrasi yang disetujui.
+
+### 7.3 Gacha dan ekonomi
+
+- Gacha/koleksi dipertahankan sebagai cara memperoleh karakter.
+- Sebelum implementasi, tinjau ulang peluang efektif, kuota karakter, duplikat, dan material promosi agar tooltip peluang cocok dengan hasil sebenarnya.
+- Jangan menghapus kartu, serial, histori kepemilikan, atau progres pemain lama saat migrasi.
+- Pemain baru perlu dapat membentuk tim yang sah. Usulan awal: akses ke setidaknya delapan karakter berbeda sebelum match yang membutuhkan tim penuh; cara pemberian (starter, pilihan, atau progres tutorial) masih perlu approval.
+- Tidak ada angka harga, pity, rate, atau monetisasi baru yang disetujui dalam spesifikasi ini.
+
+## 8. Narasi dan struktur campaign
+
+- **Premis kerja:** Menara Hex adalah simpul di dunia yang retak. Tiap chapter membawa pemain ke medan berbeda untuk menjaga atau merebut crystal yang menstabilkan wilayah.
+- Pemain adalah taktisi yang menyatukan karakter-karakter individual; mereka memiliki motif, hubungan, dan alasan sendiri untuk bekerja sama.
+- Setiap chapter berisi tujuan pertempuran, dialog singkat sebelum/sesudah match, dan perkembangan arc karakter.
+- Pertumbuhan cerita berasal dari pilihan, relasi, dan konsekuensi misi; bukan dari menyalin struktur, tokoh, atau dunia karya referensi.
+- Kalah dalam pertempuran tidak menghapus karakter permanen. Permadeath tidak termasuk MVP.
+
+## 9. Cakupan prototipe pertama
+
+### Vertical slice kecil yang disetujui
+
+- Route terisolasi dari campaign kartu lama; pertarungan lokal single-player: pemain Tim A melawan bot sederhana Tim B.
+- Papan radius 5, dua crystal, 8 unit per sisi, deployment awal yang dapat disusun pemain pada zona A; formasi bot dicerminkan.
+- Team-turn dengan pilihan pihak pertama; setiap unit memilih satu aksi per fase.
+- Movement range 3 dengan blocking unit/crystal, basic attack range 3 dan damage 3, LOS supercover, serta Tahan/Pass.
+- HP crystal dapat dipilih 32 atau 48; menang saat crystal lawan hancur, atau bandingkan persentase HP pada timeout ronde 12.
+- Semua unit memakai statistik uji yang sama. Bot memakai kebijakan deterministik sederhana untuk bergerak ke crystal, menyerang target legal, atau Pass.
+- State hanya disimpan di memori selama sesi uji; tidak ada reward, campaign progression, gacha, migrasi data, atau PvP.
+
+### Revisi playtest setelah uji owner
+
+- Batas 36 atau 48 ronde dipilih saat deployment (default 36); crystal tetap 32 atau 48 HP.
+- Gerak opsional satu kali sebelum serangan dasar, skill, atau Tahan/Pass. Bot memakai aturan aksi yang sama.
+- Gerak hanya boleh melewati unit kawan dalam movement range dan tidak boleh berhenti di hex yang terisi. Unit lawan dan crystal tidak bisa dilewati.
+- Kedua tim masing-masing memiliki dua unit dari setiap profil berikut. Ini roster uji, bukan karakter final.
+
+| Profil | HP | Gerak | Jarak serangan dasar | Damage dasar |
+|---|---:|---:|---:|---:|
+| Melee | 10 | 3 | 1 | 4 |
+| Ranger | 8 | 3 | 4 | 3 |
+| Mage | 8 | 3 | 2 | 2 |
+| Tank | 16 | 2 | 1 | 2 |
+
+- Skill Mage **Ledakan Area** berpusat pada unit lawan hingga jarak 3. Papan menyorot pusat dan semua hex dalam radius 1, termasuk hex kosong, sebelum pemain mengonfirmasi. Semua unit hidup di area, termasuk sekutu dan Mage yang menyerang, menerima 3 damage; crystal tidak terkena. Skill ini menggantikan serangan dasar pada aktivasi tersebut dan belum memakai energi.
+- Serangan dasar Ranger dan Mage serta target pusat Ledakan Area mengabaikan unit kawan dan lawan sebagai penghalang. Serangan dasar jarak jauh juga bisa melewati unit saat menargetkan crystal. Jangkauan dan aturan gerak tidak berubah; crystal yang bukan target tetap memblokir garis pandang. Aturan ini berlaku untuk kedua tim.
+- Perubahan ini menguji urutan gerak-aksi dan variasi posisi. Progresi, elemen, dan balance final belum diuji; hasil paper test lama tidak mengukur aturan baru.
+
+### Termasuk
+
+- Campaign offline/single-player saja.
+- Papan hex sederhana, 8 unit per sisi, satu crystal per sisi.
+- Giliran per tim, aktivasi satu kali per unit, movement, basic attack, skill, blocking movement, dan line of sight.
+- Satu kondisi menang utama: hancurkan crystal; timeout menggunakan persentase HP crystal setelah batas ronde.
+- Roster pilot minimal 8 karakter pemain yang berbeda dan variasi lawan yang cukup untuk menguji role/elemen.
+- UI yang menampilkan HP crystal kedua sisi, ronde, urutan fase, HP/status unit, range gerak/serang, target legal, dan preview garis pandang.
+
+### Tidak termasuk
+
+- PvP/duel online, taruhan, matchmaking, atau server turn concurrency.
+- Elevasi kompleks, destructible terrain, status effect dalam jumlah besar, dan banyak objektif alternatif.
+- Gacha/economy redesign menyeluruh, monetisasi, guild, atau dunia terbuka.
+- Kematian permanen karakter.
+
+## 10. Kriteria playtest
+
+Target awal untuk memutuskan apakah prototipe layak diteruskan:
+
+1. Pemain baru dapat menyebutkan objektif crystal dan membaca HP kedua crystal tanpa bantuan.
+2. Pemain dapat mengetahui apakah serangan langsung legal sebelum melakukan aksi; pengecualian penghalang untuk Ranger dan Mage terlihat jelas.
+3. Dalam mayoritas test match, kedua pihak memiliki kesempatan menyerang atau menghalangi crystal; pembukaan tidak menghasilkan kemenangan sebelum lawan sempat membentuk pertahanan.
+4. Match selesai dengan crystal hancur sebelum batas ronde pada mayoritas permainan; timeout cukup jarang untuk menjadi pengecualian, bukan strategi utama.
+5. Kemenangan tidak ditentukan hanya oleh satu role atau satu elemen; variasi komposisi masih layak diuji.
+
+## 11. Risiko desain dan mitigasi
+
+| Risiko | Mitigasi yang diuji |
+|---|---|
+| Fase 8 unit beruntun memungkinkan fokus damage besar | Pihak pertama ditetapkan per match dan berganti antar-match; ukur keuntungan first-mover dalam paper test. |
+| Pemain hanya berlari langsung ke crystal | Jalur terbatas, unit blocker, dan kebutuhan membuka line of sight; jangan memberi bonus kerusakan crystal berdasarkan elemen. |
+| Match terlalu lama karena pemain bertahan | Bandingkan batas 36/48 ronde dan tie-break HP crystal; ukur durasi aktual dan evaluasi akses ke jalur serangan. |
+| Crystal hancur terlalu cepat | Sesuaikan HP crystal, jarak deployment, damage crystal, dan blocking; jangan langsung memberi crystal shield pasif. |
+| Sistem bintang mendorong power creep | Batas bintang mengikuti bintang awal; duplikat tidak wajib; pasif kedua dibatasi ke 7★ Prime dan perlu diuji keseimbangannya. |
+| Delapan unit menambah beban kognitif | UI range/LOS, ringkasan role, indikator unit belum bertindak, serta tutorial objective crystal. |
+
+## 12. Keputusan yang masih perlu approval sebelum campaign penuh
+
+### Sebelum campaign penuh
+
+1. Cara pemain baru memperoleh akses ke delapan karakter berbeda: paket starter, pilihan karakter, atau progres tutorial.
+2. Apakah baseline movement SPD (`2/3/4` hex) dan peta radius 5 cukup untuk uji pertama, atau perlu layout/range berbeda.
+
+### Setelah vertical slice
+
+3. HP crystal dan damage final, biaya energi, range karakter, serta tuning durasi match berdasarkan hasil simulasi.
+4. Pemetaan final rarity ke bintang awal (`R=1★`, `SR=2★`, `SSR=3★` masih usulan), batas level, pertumbuhan statistik, XP, dan biaya material.
+5. Role/elemen final, besar matchup elemen, serta pengecualian AoE atau skill yang dapat menembus blocker.
+6. Kompensasi/migrasi progres pemain lama dan perubahan rate/kuota gacha.
+
+## 13. Dampak teknis
+
+Vertical slice dibuat terpisah dari pertarungan campaign kartu yang sudah ada agar data dan alur lama tidak berubah. Implementasi berikut tetap memerlukan desain/migrasi terpisah setelah vertical slice dievaluasi:
+
+- Ganti batas tim 1–4 dan validasi kartu di `lib/game-guards.ts` dengan aturan 8 karakter unik.
+- Rancang ulang posisi depan/belakang dan aturan damage di `lib/battle-engine.ts` menjadi koordinat hex, movement, target range, line of sight, crystal HP, dan timeout.
+- Ubah campaign state/API agar menyimpan peta, posisi, objektif, fase tim, dan ronde.
+- Bangun ulang UI campaign untuk papan hex, placement, range preview, line of sight, dan crystal status.
+- Setelah campaign terbukti, evaluasi aturan sama untuk duel/PvP dan migrasi model/data secara terpisah.
