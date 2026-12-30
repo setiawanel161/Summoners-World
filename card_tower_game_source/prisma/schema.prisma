@@ -1,0 +1,172 @@
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/card_tower_game/nextjs_space/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String?
+  continent     String    @default("Asia")
+  coins         Int       @default(500)
+  gems          Int       @default(10)
+  dust          Int       @default(100)
+  campaignFloor Int       @default(1)
+  campaignBattle String   @default("{}")
+  teamSlots     String    @default("[]")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  role          String    @default("player")
+  emailVerified DateTime?
+  image         String?
+
+  ownedCards    OwnedCard[]
+  accounts      Account[]
+  sessions      Session[]
+
+  challengerDuels Duel[] @relation("challenger")
+  opponentDuels   Duel[] @relation("opponent")
+
+  @@index([continent])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model CharacterTemplate {
+  id          String  @id
+  name        String
+  title       String
+  continent   String
+  tier        String
+  role        String
+  baseHp      Int
+  baseAtk     Int
+  baseSpd     Int
+  basicAttack String
+  skillName   String
+  skillDesc   String
+  skillCost   Int
+  passiveName String
+  passiveDesc String
+  story       String
+  globalQuota Int     @default(-1)
+  mintedCount Int     @default(0)
+
+  ownedCards  OwnedCard[]
+}
+
+model OwnedCard {
+  id            String   @id @default(cuid())
+  templateId    String
+  ownerId       String?
+  serialNumber  Int?
+  level         Int      @default(1)
+  bonusHp       Int      @default(0)
+  bonusAtk      Int      @default(0)
+  bonusSpd      Int      @default(0)
+  locked        Boolean  @default(false)
+  obtainedAt    DateTime @default(now())
+
+  template      CharacterTemplate @relation(fields: [templateId], references: [id])
+  owner         User?             @relation(fields: [ownerId], references: [id])
+
+  ownerHistory  OwnerHistory[]
+  duelStakes    DuelStake[]
+
+  @@index([ownerId])
+  @@index([templateId])
+}
+
+model OwnerHistory {
+  id         String   @id @default(cuid())
+  cardId     String
+  userId     String
+  action     String
+  timestamp  DateTime @default(now())
+
+  card       OwnedCard @relation(fields: [cardId], references: [id])
+
+  @@index([cardId])
+}
+
+model Duel {
+  id             String   @id @default(cuid())
+  challengerId   String
+  opponentId     String?
+  type           String
+  status         String   @default("pending")
+  winnerId       String?
+  turnData       String   @default("{}")
+  challengerTeam String   @default("[]")
+  opponentTeam   String   @default("[]")
+  currentTurn    Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  continent      String
+
+  challenger     User     @relation("challenger", fields: [challengerId], references: [id])
+  opponent       User?    @relation("opponent", fields: [opponentId], references: [id])
+  stakes         DuelStake[]
+
+  @@index([challengerId])
+  @@index([opponentId])
+  @@index([status])
+  @@index([continent])
+  @@index([continent, status, createdAt])
+}
+
+model DuelStake {
+  id       String @id @default(cuid())
+  duelId   String
+  userId   String
+  cardId   String?
+  coins    Int    @default(0)
+
+  duel     Duel      @relation(fields: [duelId], references: [id])
+  card     OwnedCard? @relation(fields: [cardId], references: [id])
+
+  @@index([duelId])
+  @@index([cardId])
+}

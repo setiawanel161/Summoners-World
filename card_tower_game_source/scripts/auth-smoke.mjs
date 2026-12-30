@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// Pre-provided auth smoke test: providers -> CSRF -> signup -> credentials login -> session.
+// Usage: node scripts/auth-smoke.mjs                      signs up a throwaway account, then removes it
+//        node scripts/auth-smoke.mjs <email> <password>   tests login with an existing account and registers nothing
+// Exits 0 with "AUTH SMOKE: PASS" or 1 with the first failing step.
+import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BASE = process.env.AUTH_SMOKE_BASE || `http://localhost:${process.env.PORT || 3000}`;
+const existing = Boolean(process.argv[2] && process.argv[3]);
+const email = existing ? process.argv[2] : `smoke+${randomBytes(4).toString('hex')}@example.com`;
+const password = existing ? process.argv[3] : `Sm${randomBytes(9).toString('hex')}!9`;
+const APP_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
+let registered = false;
+// The throwaway account lives in the app's database, which may be the live one: remove it through the app's own
+// test-account hook, or name it so that whoever ran this deletes it.
+const finish = (code) => {
+  if (registered) {
+    const hook = join('scripts', 'test-account.ts');
+    const removed = existsSync(join(APP_DIR, hook)) && spawnSync('yarn', ['tsx', '--require', 'dotenv/config', hook, 'remove'], {
+      cwd: APP_DIR, stdio: 'ignore', env: { ...process.env, TEST_ACCOUNT_EMAIL: email, TEST_ACCOUNT_PASSWORD: password },
+    }).status === 0;
+    console.log(removed ? `throwaway account ${email} removed` : `THROWAWAY ACCOUNT LEFT IN THE DATABASE: ${email} - delete this user now`);
+  }
+  process.exit(code);
+};
+const jar = {};
+const cookies = () => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+const save = (res) => (res.headers.getSetCookie?.() || []).forEach((c) => {
+  const [kv] = c.split(';'); const i = kv.indexOf('='); jar[kv.slice(0, i)] = kv.slice(i + 1);
+});
+const step = async (name, fn) => {
+  try { await fn(); console.log(`ok   ${name}`); }
+  catch (e) { console.error(`FAIL ${name}: ${e.message}`); console.error('AUTH SMOKE: FAIL'); finish(1); }
+};
+const get = async (p) => { const r = await fetch(BASE + p, { headers: { cookie: cookies() }, redirect: 'manual' }); save(r); return r; };
+
+await step('providers reachable', async () => {
+  const r = await get('/api/auth/providers');
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+});
+let csrfToken;
+await step('csrf token', async () => {
+  const r = await get('/api/auth/csrf');
+  ({ csrfToken } = await r.json());
+  if (!csrfToken) throw new Error('no csrfToken in response');
+});
+if (!existing) await step('signup', async () => {
+  const r = await fetch(BASE + '/api/signup', {
+    method: 'POST', headers: { 'content-type': 'application/json', cookie: cookies() },
+    body: JSON.stringify({ email, password, name: 'Smoke Test' }),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  registered = true;
+});
+await step('credentials login', async () => {
+  const r = await fetch(BASE + '/api/auth/callback/credentials', {
+    method: 'POST', redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: cookies() },
+    body: new URLSearchParams({ csrfToken, email, password }),
+  });
+  save(r);
+  if (r.status >= 400) throw new Error(`HTTP ${r.status}`);
+  const dest = r.headers.get('location') || '';
+  if (/error=/i.test(dest)) throw new Error(`redirected to ${dest}`);
+});
+await step('session established', async () => {
+  const r = await get('/api/auth/session');
+  const s = await r.json();
+  if (!s?.user) throw new Error(`no user in session: ${JSON.stringify(s).slice(0, 200)}`);
+});
+console.log('AUTH SMOKE: PASS');
+finish(0);
