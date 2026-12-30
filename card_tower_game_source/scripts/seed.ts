@@ -39,7 +39,6 @@ async function main() {
       role: 'admin',
       coins: 9999,
       gems: 999,
-      dust: 999,
       campaignFloor: 1,
       teamSlots: '[]',
     },

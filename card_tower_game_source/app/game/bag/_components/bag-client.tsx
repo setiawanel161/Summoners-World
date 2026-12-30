@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import { HERB_INGREDIENTS, POTION_GRADES, itemName, potionId } from '@/lib/game-data';
 
 export default function BagClient() {
   const router = useRouter();
@@ -12,10 +13,9 @@ export default function BagClient() {
   }, []);
 
   const resources = [
-    { name: 'Gold', emoji: '🪙', value: user?.coins ?? 0, desc: 'Mata uang utama. Digunakan untuk gacha, Merchant, dan menaikkan level karakter.' },
+    { name: 'Gold', emoji: '🪙', value: user?.coins ?? 0, desc: 'Mata uang utama. Digunakan untuk gacha, Merchant, sintesis, dan meracik herbal.' },
     { name: 'Paket Awal', emoji: '🎁', value: user?.starterPacks ?? 0, desc: 'Paket gacha gratis berisi 10 karakter. Buka di Store.' },
     { name: 'Gems', emoji: '💎', value: user?.gems ?? 0, desc: 'Mata uang premium. Sumber perolehan akan ditentukan bersama mode campaign hex.' },
-    { name: 'Dust', emoji: '✨', value: user?.dust ?? 0, desc: 'Material naik bintang. Didapat dengan melebur karakter duplikat.' },
   ];
 
   return (
@@ -34,6 +34,16 @@ export default function BagClient() {
               <span className="ml-auto text-lg font-mono font-bold">{r.value}</span>
             </div>
             <p className="text-xs text-muted-foreground">{r.desc}</p>
+          </div>
+        ))}
+      </div>
+
+      <h2 className="text-sm font-bold mt-6 mb-2">Bahan Herbal & Racikan</h2>
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        {[...HERB_INGREDIENTS.map(h => h.id), ...POTION_GRADES.map(potionId)].map(id => (
+          <div key={id} className="flex justify-between p-2 rounded bg-card border border-border">
+            <span>{itemName(id)}</span>
+            <span className="font-mono font-bold">{user?.items?.find((i: any) => i.itemId === id)?.quantity ?? 0}</span>
           </div>
         ))}
       </div>

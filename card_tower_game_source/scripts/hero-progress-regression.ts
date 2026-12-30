@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {
   HERO_ROLES, HERO_TEMPLATES, MAX_STAR_BY_START, PRIME_STAR, STAR_GACHA_RATES, STAR_LEVEL_CAPS,
-  canPromote, heroStats, isSkillUnlocked, rollStartStar, type HeroRole,
+  applyXp, canPromote, fodderXp, heroStats, investedXp, isSkillUnlocked, potionRecipe, potionSuccessRate,
+  rollStartStar, synthesisGoldCost, xpToNextLevel, type HeroRole,
 } from '../lib/game-data';
 import { legacyCardGold } from './convert-legacy-cards';
 
@@ -45,7 +46,7 @@ test('Batas bintang: 1★/2★ sampai 4★, 6★ maks 7★ tanpa Prime, hanya 7�
   assert.equal(canPromote(7, 7, STAR_LEVEL_CAPS[7]), true);
   assert.equal(canPromote(7, 7, STAR_LEVEL_CAPS[7] - 1), false);
   assert.throws(() => heroStats(template(6), PRIME_STAR, 1));
-  assert.equal(STAR_LEVEL_CAPS[PRIME_STAR], 99);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, PRIME_STAR].map(s => STAR_LEVEL_CAPS[s]), [20, 40, 60, 80, 100, 150, 250, 250]);
 });
 
 test('Kit skill mengikuti bintang awal dan terbuka sesuai bintang', () => {
@@ -81,6 +82,33 @@ test('Konversi kartu lama ke gold', () => {
   assert.equal(legacyCardGold('R', 1), 150);
   assert.equal(legacyCardGold('SR', 3), 450);
   assert.equal(legacyCardGold('SSR', 10), 1500);
+});
+
+test('XP menaikkan level, berhenti di batas level, dan sisa XP hangus', () => {
+  assert.equal(xpToNextLevel(1, 1), 20);
+  assert.deepEqual(applyXp(1, 1, 0, 50), { level: 2, xp: 30, applied: 50, wasted: 0 });
+  const toCap = investedXp(1, 1, STAR_LEVEL_CAPS[1], 0);
+  assert.deepEqual(applyXp(1, 1, 0, toCap), { level: 20, xp: 0, applied: toCap, wasted: 0 });
+  assert.deepEqual(applyXp(1, 19, 5, 1000), { level: 20, xp: 0, applied: 375, wasted: 625 });
+  assert.equal(synthesisGoldCost(375), 38);
+});
+
+test('XP hero bahan: dasar bintang awal + 50% XP tertanam, bonus elemen sama +20%', () => {
+  const fodder = { startStar: 1, star: 1, level: 1, xp: 0, element: 'Api' };
+  assert.equal(fodderXp(fodder, 'Air'), 100);
+  assert.equal(fodderXp(fodder, 'Api'), 120);
+  const grown = { ...fodder, level: 2, xp: 10 };
+  assert.equal(investedXp(1, 1, 2, 10), 30);
+  assert.equal(fodderXp(grown, 'Air'), 115);
+  assert.equal(investedXp(1, 2, 1, 0), investedXp(1, 1, 20, 0));
+});
+
+test('Resep racikan dan peluang dengan pity', () => {
+  assert.deepEqual(potionRecipe(1), { ingredients: [{ id: 'herb-1', quantity: 3 }], gold: 100 });
+  assert.deepEqual(potionRecipe(7), { ingredients: [{ id: 'herb-7', quantity: 3 }, { id: 'herb-6', quantity: 2 }], gold: 4900 });
+  assert.equal(potionSuccessRate(7, 0), 0.1);
+  assert.ok(Math.abs(potionSuccessRate(7, 3) - 0.25) < 1e-9);
+  assert.equal(potionSuccessRate(2, 10), 1);
 });
 
 console.log(`${passed} grup tes lulus.`);

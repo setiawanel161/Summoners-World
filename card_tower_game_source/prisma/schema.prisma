@@ -17,11 +17,12 @@ model User {
   continent     String    @default("Asia")
   coins         Int       @default(500)
   gems          Int       @default(10)
-  dust          Int       @default(100)
   campaignFloor Int       @default(1)
   campaignBattle String   @default("{}")
   teamSlots     String    @default("[]")
   starterPacks  Int       @default(5)
+  // JSON map of potion grade -> consecutive crafting failures (pity).
+  craftFailures String    @default("{}")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   role          String    @default("player")
@@ -29,6 +30,7 @@ model User {
   image         String?
 
   ownedCards    OwnedCard[]
+  items         UserItem[]
   accounts      Account[]
   sessions      Session[]
 
@@ -104,6 +106,8 @@ model OwnedCard {
   // Current star; 8 means 7★ Prime. Level resets to 1 on promotion while stats carry over.
   star          Int      @default(1)
   level         Int      @default(1)
+  // XP toward the next level.
+  xp            Int      @default(0)
   locked        Boolean  @default(false)
   obtainedAt    DateTime @default(now())
 
@@ -115,6 +119,17 @@ model OwnedCard {
 
   @@index([ownerId])
   @@index([templateId])
+}
+
+// Herbal ingredients (herb-1..7) and crafted potions (potion-1..7).
+model UserItem {
+  userId   String
+  itemId   String
+  quantity Int    @default(0)
+
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, itemId])
 }
 
 model OwnerHistory {

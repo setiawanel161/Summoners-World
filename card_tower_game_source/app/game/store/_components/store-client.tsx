@@ -37,11 +37,11 @@ export default function StoreClient() {
     finally { setLoading(false); }
   };
 
-  const buyMerchant = async (itemId: string) => {
+  const buyMerchant = async (itemId: string, quantity = 1) => {
     setMsg('');
     const res = await fetch('/api/game/merchant', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemId }),
+      body: JSON.stringify({ itemId, quantity }),
     });
     const data = await res.json();
     setMsg(data?.error ?? `Berhasil membeli ${data?.item ?? ''}!`);
@@ -123,10 +123,18 @@ export default function StoreClient() {
                 <p className="text-sm font-medium">{item?.name}</p>
                 <p className="text-xs text-muted-foreground">{item?.desc}</p>
               </div>
-              <button onClick={() => buyMerchant(item.id)}
-                className="px-3 py-1 rounded bg-primary text-primary-foreground text-xs">
-                {item?.price} 🪙
-              </button>
+              <div className="flex gap-1">
+                <button onClick={() => buyMerchant(item.id)}
+                  className="px-3 py-1 rounded bg-primary text-primary-foreground text-xs">
+                  {item?.price} 🪙
+                </button>
+                {item?.kind === 'item' && (
+                  <button onClick={() => buyMerchant(item.id, 5)}
+                    className="px-3 py-1 rounded bg-secondary text-secondary-foreground text-xs">
+                    ×5
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>

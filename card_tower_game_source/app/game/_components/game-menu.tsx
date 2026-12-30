@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
-import { Store, BookOpen, Backpack, ArrowUpCircle, Hexagon, LogOut } from 'lucide-react';
+import { Store, BookOpen, Backpack, FlaskConical, Hexagon, LogOut } from 'lucide-react';
 
 export default function GameMenu() {
   const { data: session } = useSession();
@@ -18,7 +18,7 @@ export default function GameMenu() {
     { label: 'Store', icon: Store, href: '/game/store', desc: 'Gacha & Merchant' },
     { label: 'Character List', icon: BookOpen, href: '/game/characters', desc: 'Info karakter & tim' },
     { label: 'Bag', icon: Backpack, href: '/game/bag', desc: 'Resource' },
-    { label: 'Ruang Peningkatan', icon: ArrowUpCircle, href: '/game/upgrade', desc: 'Level, bintang & lebur' },
+    { label: 'Ruang Sintesis', icon: FlaskConical, href: '/game/synthesis', desc: 'XP, racik herbal & bintang' },
   ];
 
   return (
@@ -40,7 +40,6 @@ export default function GameMenu() {
       <div className="flex gap-3 mb-6 text-xs font-mono">
         <span className="bg-card px-2 py-1 rounded border border-border">🪙 {user?.coins ?? 0}</span>
         <span className="bg-card px-2 py-1 rounded border border-border">💎 {user?.gems ?? 0}</span>
-        <span className="bg-card px-2 py-1 rounded border border-border">✨ {user?.dust ?? 0}</span>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

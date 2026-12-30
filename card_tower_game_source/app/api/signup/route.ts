@@ -28,7 +28,6 @@ export async function POST(request: Request) {
         name: email.split('@')[0],
         coins: 500,
         gems: 10,
-        dust: 100,
         campaignFloor: 1,
         teamSlots: '[]',
         role: 'player',

@@ -16,12 +16,18 @@ export const PRIME_STAR = 8;
 export const MIN_STAR = 1;
 export const MAX_START_STAR = 7;
 
-export const STAR_LEVEL_CAPS: Record<number, number> = { 1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 60, 7: 70, [PRIME_STAR]: 99 };
+export const STAR_LEVEL_CAPS: Record<number, number> = { 1: 20, 2: 40, 3: 60, 4: 80, 5: 100, 6: 150, 7: 250, [PRIME_STAR]: 250 };
+export const GROWTH_PER_LEVEL = 0.01;
 
 // Each starting star is stronger than the one below it by more than the extra cumulative levels
 // the lower-origin hero could have earned, so higher origins stay ahead at the same star/level.
-export const ORIGIN_MULTIPLIERS: Record<number, number> = { 1: 1, 2: 1.1, 3: 1.32, 4: 1.716, 5: 2.4024, 6: 3.6036, 7: 5.76576 };
-export const GROWTH_PER_LEVEL = 0.01;
+export const ORIGIN_MULTIPLIERS: Record<number, number> = (() => {
+  const multipliers: Record<number, number> = { 1: 1 };
+  for (let star = 2; star <= MAX_START_STAR; star += 1) {
+    multipliers[star] = multipliers[star - 1] * (1 + GROWTH_PER_LEVEL * STAR_LEVEL_CAPS[star - 1]);
+  }
+  return multipliers;
+})();
 
 export const MAX_STAR_BY_START: Record<number, number> = { 1: 4, 2: 4, 3: 5, 4: 6, 5: 6, 6: 7, 7: PRIME_STAR };
 
@@ -41,7 +47,28 @@ export const PACK_COST = 900;
 export const STARTER_PACKS = 5;
 export const TEAM_SIZE = 8;
 
-export const DISSOLVE_DUST: Record<number, number> = { 1: 20, 2: 40, 3: 100, 4: 250, 5: 1000, 6: 3000, 7: 10000 };
+/** Base synthesis XP a consumed hero gives, by its starting star. */
+export const FODDER_BASE_XP: Record<number, number> = { 1: 100, 2: 200, 3: 500, 4: 1500, 5: 5000, 6: 15000, 7: 50000 };
+export const FODDER_INVESTED_XP_SHARE = 0.5;
+export const SAME_ELEMENT_XP_BONUS = 0.2;
+export const SYNTHESIS_GOLD_PER_XP = 0.1;
+export const MAX_FODDER_PER_SYNTHESIS = 20;
+/** Fodder at or above this starting star needs an explicit confirmation. */
+export const CONFIRM_FODDER_STAR = 4;
+
+export const HERB_INGREDIENTS = [
+  { id: 'herb-1', tier: 1, name: 'Daun Embun', price: 50 },
+  { id: 'herb-2', tier: 2, name: 'Akar Merah', price: 150 },
+  { id: 'herb-3', tier: 3, name: 'Bunga Senja', price: 400 },
+  { id: 'herb-4', tier: 4, name: 'Jamur Kristal', price: 1000 },
+  { id: 'herb-5', tier: 5, name: 'Lumut Bulan', price: 3000 },
+  { id: 'herb-6', tier: 6, name: 'Teratai Api', price: 8000 },
+  { id: 'herb-7', tier: 7, name: 'Bunga Abadi', price: 20000 },
+] as const;
+/** Racikan Herbal ★N promotes a hero from N★ to the next star (★7 → 7★ Prime). */
+export const POTION_GRADES = [1, 2, 3, 4, 5, 6, 7] as const;
+export const POTION_BASE_RATES: Record<number, number> = { 1: 1, 2: 0.9, 3: 0.75, 4: 0.6, 5: 0.4, 6: 0.25, 7: 0.1 };
+export const POTION_PITY_PER_FAILURE = 0.05;
 
 export const CONTINENTS = ['Asia', 'Eropa', 'Afrika', 'Amerika Utara', 'Amerika Selatan', 'Oseania'] as const;
 
@@ -84,7 +111,7 @@ export const HERO_TEMPLATES: HeroTemplate[] = [
     skills: utility(1, 'Kantong Tebal', '+5% gold setelah pertarungan.') },
   { id: 'hero-pia', name: 'Pia', title: 'Tabib Magang', continent: 'Oseania', startStar: 1, role: 'Support', element: 'Air',
     basicAttack: 'Percikan Embun', story: 'Murid tabib yang membawa terlalu banyak botol ramuan dan terlalu sedikit keberanian.',
-    skills: utility(1, 'Ramuan Sisa', 'Peluang kecil mendapat Dust tambahan setelah pertarungan.') },
+    skills: utility(1, 'Ramuan Sisa', 'Peluang kecil mendapat bahan herbal tambahan setelah dungeon.') },
   { id: 'hero-ganda', name: 'Ganda', title: 'Pemburu Kampung', continent: 'Amerika Selatan', startStar: 1, role: 'Ranger', element: 'Api',
     basicAttack: 'Panah Berapi', story: 'Pemburu yang naik menara demi membayar utang keluarganya.',
     skills: utility(1, 'Mata Pemburu', '+5% peluang menemukan item setelah pertarungan.') },
@@ -99,7 +126,7 @@ export const HERO_TEMPLATES: HeroTemplate[] = [
     skills: utility(2, 'Kerja Lembur', '+5% gold dari campaign.') },
   { id: 'hero-yuna', name: 'Yuna', title: 'Penyanyi Kuil', continent: 'Eropa', startStar: 2, role: 'Ranger', element: 'Cahaya',
     basicAttack: 'Nada Cahaya', story: 'Penyanyi kuil yang percaya lagunya dapat terdengar sampai puncak menara.',
-    skills: utility(2, 'Lagu Penghibur', '+5% Dust setelah pertarungan.') },
+    skills: utility(2, 'Lagu Penghibur', '+5% peluang bahan herbal langka jatuh di dungeon.') },
   { id: 'hero-kael', name: 'Kael', title: 'Pendekar Bara', continent: 'Asia', startStar: 3, role: 'Striker', element: 'Api',
     basicAttack: 'Tebasan Api', story: 'Pendekar pengembara yang pedangnya tidak pernah padam sejak desanya terbakar.',
     skills: [
@@ -199,14 +226,65 @@ export function heroStats(template: { role: string; startStar: number }, star: n
   return { hp: Math.round(role.hp * scale), atk: Math.round(role.atk * scale) };
 }
 
-export function levelUpCost(star: number, level: number) {
-  return 5 * star * level;
+export function xpToNextLevel(star: number, level: number) {
+  return 20 * star * level;
 }
 
-export function promotionCost(star: number) {
-  return 100 * star * star;
+/** Total XP ever put into a hero, used to refund part of it when the hero is consumed. */
+export function investedXp(startStar: number, star: number, level: number, xp: number) {
+  if (!isValidProgress(startStar, star, level)) throw new Error('Progres karakter tidak valid.');
+  let total = xp;
+  for (let s = startStar; s <= star; s += 1) {
+    const top = s === star ? level : STAR_LEVEL_CAPS[s];
+    for (let l = 1; l < top; l += 1) total += xpToNextLevel(s, l);
+  }
+  return total;
 }
 
+export function fodderXp(fodder: { startStar: number; star: number; level: number; xp: number; element: string }, targetElement: string) {
+  const raw = FODDER_BASE_XP[fodder.startStar] + FODDER_INVESTED_XP_SHARE * investedXp(fodder.startStar, fodder.star, fodder.level, fodder.xp);
+  return Math.floor(raw * (fodder.element === targetElement ? 1 + SAME_ELEMENT_XP_BONUS : 1));
+}
+
+/** Applies XP up to the current star's level cap; XP beyond the cap is wasted. */
+export function applyXp(star: number, level: number, xp: number, gain: number) {
+  const cap = STAR_LEVEL_CAPS[star];
+  let pool = xp + gain;
+  while (level < cap && pool >= xpToNextLevel(star, level)) {
+    pool -= xpToNextLevel(star, level);
+    level += 1;
+  }
+  if (level < cap) return { level, xp: pool, applied: gain, wasted: 0 };
+  const wasted = Math.min(gain, pool);
+  return { level: cap, xp: 0, applied: gain - wasted, wasted };
+}
+
+export function synthesisGoldCost(appliedXp: number) {
+  return Math.ceil(appliedXp * SYNTHESIS_GOLD_PER_XP);
+}
+
+export function potionId(grade: number) {
+  return `potion-${grade}`;
+}
+
+export function potionRecipe(grade: number) {
+  const ingredients = [{ id: `herb-${grade}`, quantity: 3 }];
+  if (grade >= 2) ingredients.push({ id: `herb-${grade - 1}`, quantity: 2 });
+  return { ingredients, gold: 100 * grade * grade };
+}
+
+export function potionSuccessRate(grade: number, failures: number) {
+  return Math.min(1, POTION_BASE_RATES[grade] + POTION_PITY_PER_FAILURE * Math.max(0, failures));
+}
+
+export function itemName(itemId: string) {
+  const herb = HERB_INGREDIENTS.find(h => h.id === itemId);
+  if (herb) return herb.name;
+  const grade = Number(itemId.replace('potion-', ''));
+  return `Racikan Herbal ★${grade}`;
+}
+
+/** Level requirement only; promotion also consumes one Racikan Herbal ★(current star, 7 for Prime). */
 export function canPromote(startStar: number, star: number, level: number) {
   return star < MAX_STAR_BY_START[startStar] && level >= STAR_LEVEL_CAPS[star];
 }
