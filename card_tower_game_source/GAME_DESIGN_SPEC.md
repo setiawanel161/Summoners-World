@@ -1,6 +1,6 @@
 # Spesifikasi Desain Game — Menara Hex
 
-**Versi:** 0.20
+**Versi:** 0.21
 **Status:** Draft desain utama; vertical slice kecil disetujui untuk uji internal
 **Cakupan:** Aturan inti, pertarungan crystal, karakter, progresi, narasi, dan batas prototipe
 
@@ -31,6 +31,7 @@ Dokumen ini mencatat arah yang sudah disetujui owner dan menandai parameter angk
 - Jumlah skill ditentukan oleh bintang awal (§7.2). Hanya karakter dengan bintang awal `7★` yang dapat mencapai `7★ Prime`.
 - Ada 6 elemen: Air, Api, Tanah, Angin, Kegelapan, dan Cahaya.
 - Arah narasi adalah chapter orisinal Menara Hex dengan karakter yang memiliki identitas dan arc personal.
+- **Generator Hero (v0.21, model hybrid):** setiap hero hasil gacha **unik** (nama, kepribadian, cerita, kombinasi skill/pasif, variasi stat) tetapi selalu berada dalam **anggaran bintangnya**, sehingga kesenjangan kekuatan antarbintang tetap terjaga. Stat, skill, dan pasif dibuat oleh generator berbasis aturan di server (deterministik, divalidasi simulasi); AI bahasa hanya untuk nama/kepribadian/cerita dan disaring. **Roster tetap 60 hero tidak dipertahankan** — semua hero berasal dari generator. **Tidak ada pembuatan gambar/ilustrasi** sampai seluruh konsep game final; sementara memakai ikon role/elemen. Dikerjakan **sebelum Dungeon**.
 
 ## 3. Pilar desain
 
@@ -360,4 +361,6 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 - **Kurva kesulitan (simulasi bot-vs-bot `scripts/hex-campaign-balance.ts`, kekuatan minimum party relatif hero 1★ baru; bot lebih lemah dari manusia sehingga angka ini batas atas):** Lantai 1 ≈ 0,75–1,25 · Lantai 3 ≈ 1,25–2 · Lantai 5 ≈ 2–3 · Lantai 7 ≈ 3–5 · Lantai 9 ≈ 5–7 · Boss Lantai 10 ≈ 10. Sebagai acuan, hero 3★ yang dinaikkan ke 5★ level maks ≈ 5,6 dan hero 4★→6★ ≈ 11,4 (senjata menambah hingga +35%).
 - Regresi: `scripts/hex-campaign-regression.ts` (50 stage, Kurir, telegraph, fase boss, replay).
 
-**Berikutnya:** Dungeon (farming bahan herbal/bijih & XP untuk menutup tembok kesulitan Campaign), lalu Quest (harian/mingguan) dan Lantai 11+ dengan kombinasi objektif. Duel/PvP dievaluasi setelah Campaign terbukti.
+**Fase D — Generator Hero (disetujui owner, v0.21; belum dikerjakan):** lihat keputusan di §2. Rancangan kerja: (1) "genom" hero disimpan per kartu; (2) anggaran poin per bintang untuk stat, jumlah slot skill/pasif, dan tier efek; (3) katalog komponen skill/pasif berharga poin dari efek engine yang ada; (4) validasi otomatis dengan simulasi sebelum hero diberikan; (5) nama/cerita dari generator lokal dulu, AI bahasa menyusul; (6) migrasi kartu lama menjadi hero unik dengan bintang/level/XP/senjata yang sama.
+
+**Setelah Fase D:** Dungeon (farming bahan herbal/bijih & XP untuk menutup tembok kesulitan Campaign), lalu Quest (harian/mingguan) dan Lantai 11+ dengan kombinasi objektif. Duel/PvP dievaluasi setelah Campaign terbukti.
