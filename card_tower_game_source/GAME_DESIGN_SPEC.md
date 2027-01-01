@@ -1,12 +1,12 @@
 # Spesifikasi Desain Game — Menara Hex
 
-**Versi:** 0.18
+**Versi:** 0.19
 **Status:** Draft desain utama; vertical slice kecil disetujui untuk uji internal
 **Cakupan:** Aturan inti, pertarungan crystal, karakter, progresi, narasi, dan batas prototipe
 
 ## 1. Ringkasan eksekutif
 
-Menara Hex adalah tactical RPG turn-based di papan hex. Dua tim yang masing-masing terdiri dari hingga delapan karakter bertarung untuk menghancurkan crystal lawan sambil menjaga crystal sendiri. Karakter adalah tokoh individual dengan identitas, cerita, role, elemen, bintang, level, skill, dan pasif—bukan pasukan generik yang dibawahi komandan.
+Menara Hex adalah tactical RPG turn-based di papan hex. Tim pemain berisi 6–12 karakter sesuai misi dan bertarung mengejar objektif stage: menghancurkan crystal, menghabisi lawan, mengawal target, atau mengalahkan boss (§13 Fase C). Karakter adalah tokoh individual dengan identitas, cerita, role, elemen, bintang, level, skill, dan pasif—bukan pasukan generik yang dibawahi komandan.
 
 Mengalahkan unit lawan membantu membuka jalur serang, tetapi **bukan kondisi menang**. Pertahanan utama crystal berasal dari posisi unit, rintangan, dan garis pandang, bukan dari shield atau pemulihan crystal.
 
@@ -14,7 +14,7 @@ Dokumen ini mencatat arah yang sudah disetujui owner dan menandai parameter angk
 
 ## 2. Keputusan owner yang sudah dikunci
 
-- Satu tim memiliki **8 unit**.
+- Satu tim memiliki **8 unit** pada Pertarungan Hex (Fase B). **Campaign (v0.19):** ukuran party 6–12 hero sesuai misi dan objektif bervariasi; keputusan ini menggantikan aturan 8 unit dan "crystal sebagai satu-satunya tujuan" untuk Campaign.
 - Pertarungan memakai giliran bergantian **per tim**.
 - Urutan fase tetap selama satu match; pihak yang mulai lebih dulu berganti antar-match.
 - Tujuan utama adalah **menghancurkan crystal lawan**, bukan menghabisi semua unit.
@@ -209,7 +209,7 @@ Setiap template karakter mendefinisikan nama/cerita, role, elemen, **bintang awa
 - Gacha/koleksi dipertahankan sebagai cara memperoleh karakter. **Peluang bintang awal (disetujui owner):** 1★ 40%, 2★ 30%, 3★ 20%, 4★ 9,9%, 5★ 0,099%, 6★ 0,0009%, 7★ 0,0001%. Jika bintang hasil undian tidak memiliki karakter tersedia (kuota habis), undian turun ke bintang lebih rendah.
 - Harga: gacha 1 = 100 gold, paket 10 = 900 gold. **Setiap pemain (baru dan lama) mendapat 5 paket awal gratis berisi 10 karakter.** Belum ada pity.
 - Tim berisi 1–8 karakter unik (satu salinan per karakter).
-- Roster peluncuran: 16 karakter — 4×1★, 4×2★, 4×3★, dan masing-masing satu 4★, 5★, 6★, 7★.
+- **Roster (keputusan owner, v0.19): 60 karakter** — 10×1★, 10×2★, 14×3★, 12×4★, 7×5★, 4×6★, 3×7★. Tepat 10 karakter per role dan 10 per elemen, agar party Campaign 6–12 hero unik selalu dapat disusun. Skill hero memakai efek pertarungan yang sudah ada; angka skill adalah angka kerja yang akan dituning lewat playtest.
 - **Migrasi kartu lama (disetujui owner):** semua kartu R/SR/SSR dikonversi menjadi gold (R 100, SR 300, SSR 1000, + 50 per level kartu), lalu kartu, histori, dan template lama dihapus. Tim dan state campaign lama di-reset. Taruhan koin duel yang masih terbuka dikembalikan.
 - Campaign kartu lama, Duel, dan sintesis kartu lama dipensiunkan. Ruang Sintesis baru memakai aturan §7.2.
 
@@ -254,12 +254,12 @@ Setiap template karakter mendefinisikan nama/cerita, role, elemen, **bintang awa
 ### Fase B — hero pemain di papan hex (v0.18, angka kerja menunggu approval)
 
 - Prototipe hex memakai tim tersimpan pemain (1–8 hero, urutan slot tim). Lawan bot adalah **Bayangan** tim pemain: salinan stat dan skill yang sama dengan formasi cermin. Belum ada reward.
-- **Mode stat:** *Stat Hero* memakai HP/ATK dari bintang, level, dan senjata (§7.2). *Stat Setara* memakai stat dasar role (bintang awal 1, level 1, tanpa senjata) agar taktik yang diuji; skill tetap mengikuti bintang hero.
+- **Stat:** HP/ATK selalu dari bintang, level, dan senjata hero (§7.2). Mode *Stat Setara* **dihapus** (keputusan owner, v0.19) agar progres hero selalu berarti, terutama di Campaign.
 - Gerak dan jarak serangan dasar berasal dari role: Striker 3/1, Ranger 3/4, Mage 3/2, Guardian 2/1, Vanguard 3/1, Support 3/3. Serangan dasar Ranger, Mage, dan Support mengabaikan unit sebagai penghalang (crystal tetap memblokir).
 - Skill aktif/pasif yang terbuka sesuai bintang hero ikut bertarung (data di `HERO_TEMPLATES`). Cooldown dihitung per giliran tim. Skill area menampilkan semua hex terdampak sebelum konfirmasi; skill bertanda "mengenai kawan" juga melukai kawan dan caster.
 - Status sederhana berdurasi 1 ronde: Lambat (gerak −1), Terikat (gerak 0), Bisu (tidak bisa skill), Terlindung (damage diterima berkurang). Perisai hilang setelah 1 ronde.
 - Penyederhanaan skill: Dinding Api membentuk 3 hex vertikal dan memberi damage saat lawan berhenti atau terdorong ke hex api; Langkah Api/Langkah Bayang otomatis mendarat di hex terdekat yang bersebelahan dengan target; Pusaran dan Kabut Pelindung berjangkauan 3.
-- **HP crystal:** pilihan Standar/Panjang = 32/48 × 10 × rata-rata (ATK hero ÷ ATK dasar role) tim. Stat Setara menghasilkan 320/480; tim yang lebih kuat mendapat crystal lebih tebal sehingga jumlah serangan yang diperlukan tetap setara.
+- **HP crystal:** pilihan Standar/Panjang = 32/48 × 10 × rata-rata (ATK hero ÷ ATK dasar role) tim. Tim berstat dasar role menghasilkan 320/480; tim yang lebih kuat mendapat crystal lebih tebal sehingga jumlah serangan yang diperlukan tetap setara.
 - Simulasi pemain pasif vs bot (8 hero): crystal pemain jatuh pada ronde 4–5 di kedua mode.
 
 ### Termasuk
@@ -323,7 +323,7 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 3. `prisma db push --accept-data-loss` ke skema bintang (kolom Dust yang sudah nol dihapus).
 4. Jalankan seed (`prisma db seed`) untuk template hero.
 
-**Fase B (selesai, menunggu approval angka kerja):** `lib/hex-battle.ts` menerima `HexUnitSpec` (role, elemen, HP/ATK, skill, pasif) dan menjalankan skill, status, perisai, hazard, elemen, serta bot yang menilai skill. `lib/hex-heroes.ts` mengubah kartu pemain menjadi unit (Stat Hero/Stat Setara) dan menghitung HP crystal. Efek pertarungan setiap skill disimpan pada `HeroSkill.battle`/`battlePassive` di `lib/game-data.ts`. Pertarungan tetap berjalan di klien tanpa API/skema baru. Tes: `scripts/hex-battle-regression.ts`.
+**Fase B (selesai, menunggu approval angka kerja):** `lib/hex-battle.ts` menerima `HexUnitSpec` (role, elemen, HP/ATK, skill, pasif) dan menjalankan skill, status, perisai, hazard, elemen, serta bot yang menilai skill. `lib/hex-heroes.ts` mengubah kartu pemain menjadi unit berdasarkan bintang, level, dan senjata, lalu menghitung HP crystal. Efek pertarungan setiap skill disimpan pada `HeroSkill.battle`/`battlePassive` di `lib/game-data.ts`. Pertarungan tetap berjalan di klien tanpa API/skema baru. Tes: `scripts/hex-battle-regression.ts`.
 
 **Fase C — Desain Campaign (disetujui):**
 - Campaign dirancang **sangat sulit** agar mendaki menara membutuhkan waktu lama; **Dungeon & Quest** hadir untuk menutup celah kekuatan (farming XP, Gold, Racikan Herbal, Bijih).
@@ -334,4 +334,6 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 - **Ukuran party bervariasi per stage:** **6–12 hero** tergantung misi.
 - **Vertical Slice Lantai 1 (Stage 1–5):** `lib/hex-campaign.ts`, API `/api/game/campaign` & `/api/game/campaign/complete` (progres tersimpan di `User.campaignBattle` tanpa migrasi destruktif), halaman `/game/campaign`. Stage 1–4 memakai objektif tunggal eliminasi, crystal, pengawalan, eliminasi; Stage 5 boss. Data Campaign dibuat sebagai konfigurasi awal dan dapat dituning setelah playtest. Regresi: `scripts/hex-campaign-regression.ts`.
 
-**Berikutnya:** Dungeon (farming bahan herbal/bijih & XP), Quest (harian/mingguan), lalu Lantai 2+. Duel/PvP dievaluasi setelah Campaign terbukti.
+**Arah owner (v0.19):** Campaign wajib memakai Stat Hero; durasi stage tidak dibatasi target; Campaign **dimatangkan lebih dulu** sebelum Dungeon.
+
+**Berikutnya:** Pematangan Campaign (Fase C.1), lalu Dungeon (farming bahan herbal/bijih & XP), Quest (harian/mingguan), dan Lantai 2+. Duel/PvP dievaluasi setelah Campaign terbukti.

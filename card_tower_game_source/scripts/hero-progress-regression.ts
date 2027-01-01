@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  HERO_ROLES, HERO_TEMPLATES, MAX_STAR_BY_START, PRIME_STAR, STAR_GACHA_RATES, STAR_LEVEL_CAPS,
+  ELEMENTS, HERO_ROLES, HERO_TEMPLATES, MAX_STAR_BY_START, PRIME_STAR, STAR_GACHA_RATES, STAR_LEVEL_CAPS,
   applyXp, canPromote, fodderXp, heroStats, investedXp, isSkillUnlocked, potionRecipe, potionSuccessRate,
   rollStartStar, synthesisGoldCost, xpToNextLevel, type HeroRole,
   canEquipWeapon, itemName, weaponAtkMultiplier, weaponRecipe, weaponSuccessRate,
@@ -67,6 +67,17 @@ test('Kit skill mengikuti bintang awal dan terbuka sesuai bintang', () => {
   const aurelia = HERO_TEMPLATES.find(h => h.startStar === 7)!;
   assert.equal(aurelia.skills.filter(s => !isSkillUnlocked(s, 7)).length, 1);
   assert.equal(aurelia.skills.filter(s => isSkillUnlocked(s, PRIME_STAR)).length, 5);
+});
+
+test('Roster 60 hero unik, seimbang per role dan elemen', () => {
+  assert.equal(HERO_TEMPLATES.length, 60);
+  assert.equal(new Set(HERO_TEMPLATES.map(h => h.id)).size, 60);
+  assert.equal(new Set(HERO_TEMPLATES.map(h => h.name)).size, 60);
+  const count = (key: (h: typeof HERO_TEMPLATES[number]) => string | number) =>
+    HERO_TEMPLATES.reduce<Record<string, number>>((acc, h) => ({ ...acc, [key(h)]: (acc[key(h)] ?? 0) + 1 }), {});
+  assert.deepEqual(count(h => h.startStar), { 1: 10, 2: 10, 3: 14, 4: 12, 5: 7, 6: 4, 7: 3 });
+  assert.ok(Object.keys(HERO_ROLES).every(role => count(h => h.role)[role] === 10));
+  assert.ok(ELEMENTS.every(element => count(h => h.element)[element] === 10));
 });
 
 test('Peluang gacha berjumlah 100% dan batas undian tepat', () => {

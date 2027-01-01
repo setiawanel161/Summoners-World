@@ -22,7 +22,7 @@ import {
   type HexBattleState,
   type HexCell,
 } from '@/lib/hex-battle';
-import { heroToHexSpec, type HexHeroCard, type HexStatMode } from '@/lib/hex-heroes';
+import { heroToHexSpec, type HexHeroCard } from '@/lib/hex-heroes';
 import { getHeroTemplate, getStarColor, starLabel } from '@/lib/game-data';
 import { getObjectiveLabel, type CampaignObjective, type CampaignStage } from '@/lib/hex-campaign';
 
@@ -73,7 +73,6 @@ export default function CampaignClient() {
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<ActionMode>(null);
   const [skillId, setSkillId] = useState<string | null>(null);
-  const [mode, setMode] = useState<HexStatMode>('hero');
   const [message, setMessage] = useState('');
   const [rewardMessage, setRewardMessage] = useState('');
   const [saving, setSaving] = useState(false);
@@ -84,7 +83,7 @@ export default function CampaignClient() {
     const hero = heroes.find(candidate => candidate.id === id);
     return hero ? [hero] : [];
   });
-  const specs = useMemo(() => selectedHeroes.map(hero => heroToHexSpec(hero, mode)), [selectedHeroes, mode]);
+  const specs = useMemo(() => selectedHeroes.map(hero => heroToHexSpec(hero)), [selectedHeroes]);
   const currentUnit = battle?.units.find(unit => unit.id === selectedUnitId);
   const playerCanAct = battle?.stage === 'battle' && battle.activeTeam === 'A';
   const reachable = battle && currentUnit && actionMode === 'move' ? getReachableHexes(battle, currentUnit.id) : [];
@@ -291,11 +290,6 @@ export default function CampaignClient() {
           <p className="mt-1 text-sm text-muted-foreground">{objectiveDescription(stage.objective)}</p>
           {stage.objective === 'escort' && <p className="mt-1 text-xs text-amber-300">Hero pertama dalam party menjadi target pengawalan.</p>}
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <label className="text-sm">Stat hero
-              <select value={mode} onChange={event => setMode(event.target.value as HexStatMode)} className="ml-2 rounded border border-border bg-background px-2 py-1">
-                <option value="hero">Stat Hero</option><option value="equal">Stat Setara</option>
-              </select>
-            </label>
             <span className="text-sm text-muted-foreground">Pilih tepat {stage.partySize} hero ({selectedIds.length}/{stage.partySize})</span>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">

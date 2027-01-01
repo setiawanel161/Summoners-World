@@ -377,30 +377,24 @@ test('Bot memakai skill bila hasilnya lebih baik dari serangan dasar', () => {
   assert.equal(unit(next, 'a6').hp, 2);
 });
 
-test('Hero dikonversi sesuai bintang; Stat Setara memakai stat dasar role', () => {
-  const kael3 = heroToHexSpec({ id: 'k', templateId: 'hero-kael', star: 3, level: 1 }, 'hero');
+test('Hero dikonversi sesuai bintang, level, dan senjata', () => {
+  const kael3 = heroToHexSpec({ id: 'k', templateId: 'hero-kael', star: 3, level: 1 });
   assert.equal(kael3.role, 'Striker');
   assert.equal(kael3.element, 'Api');
   assert.deepEqual(kael3.skills.map(skill => skill.name), ['Tebasan Bara']);
   assert.deepEqual(kael3.passives, ['executioner']);
   assert.ok(kael3.atk > HERO_ROLES.Striker.atk);
-  const kael5 = heroToHexSpec({ id: 'k', templateId: 'hero-kael', star: 5, level: 10, weaponGrade: 3 }, 'hero');
+  const kael5 = heroToHexSpec({ id: 'k', templateId: 'hero-kael', star: 5, level: 10, weaponGrade: 3 });
   assert.equal(kael5.skills.length, 3);
   assert.ok(kael5.atk > kael3.atk);
   assert.equal(kael5.weaponGrade, 3);
 
-  const equal = heroToHexSpec({ id: 'k', templateId: 'hero-kael', star: 5, level: 10, weaponGrade: 3 }, 'equal');
-  assert.equal(equal.maxHp, HERO_ROLES.Striker.hp);
-  assert.equal(equal.atk, HERO_ROLES.Striker.atk);
-  assert.equal(equal.weaponGrade, null);
-  assert.equal(equal.skills.length, 3);
-
-  const rin = heroToHexSpec({ id: 'r', templateId: 'hero-rin', star: 1, level: 1 }, 'hero');
+  const rin = heroToHexSpec({ id: 'r', templateId: 'hero-rin', star: 1, level: 1 });
   assert.deepEqual(rin.skills, []);
   assert.deepEqual(rin.passives, []);
 
-  assert.ok(!heroToHexSpec({ id: 'a', templateId: 'hero-aurelia', star: 7, level: 1 }, 'hero').passives.includes('rebirth'));
-  assert.deepEqual(heroToHexSpec({ id: 'a', templateId: 'hero-aurelia', star: 8, level: 1 }, 'hero').passives, ['emberCrown', 'rebirth']);
+  assert.ok(!heroToHexSpec({ id: 'a', templateId: 'hero-aurelia', star: 7, level: 1 }).passives.includes('rebirth'));
+  assert.deepEqual(heroToHexSpec({ id: 'a', templateId: 'hero-aurelia', star: 8, level: 1 }).passives, ['emberCrown', 'rebirth']);
 });
 
 test('HP crystal mengikuti kekuatan ATK tim agar jumlah serangan tetap', () => {
@@ -408,9 +402,7 @@ test('HP crystal mengikuti kekuatan ATK tim agar jumlah serangan tetap', () => {
     { id: 'k', templateId: 'hero-kael', star: 5, level: 30, weaponGrade: 4 },
     { id: 'l', templateId: 'hero-liora', star: 3, level: 1 },
   ];
-  assert.equal(teamCrystalHp(cards.map(card => heroToHexSpec(card, 'equal')), 32), 320);
-  assert.equal(teamCrystalHp(cards.map(card => heroToHexSpec(card, 'equal')), 48), 480);
-  const heroSpecs = cards.map(card => heroToHexSpec(card, 'hero'));
+  const heroSpecs = cards.map(card => heroToHexSpec(card));
   const scaled = teamCrystalHp(heroSpecs, 32);
   assert.ok(scaled > 320);
   const factor = (heroSpecs[0].atk / HERO_ROLES.Striker.atk + heroSpecs[1].atk / HERO_ROLES.Ranger.atk) / 2;

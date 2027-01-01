@@ -42,12 +42,10 @@ import {
 } from '@/lib/hex-battle';
 import {
   HEX_CRYSTAL_HITS,
-  HEX_STAT_MODE_LABELS,
   heroToHexSpec,
   teamCrystalHp,
   type HexCrystalHits,
   type HexHeroCard,
-  type HexStatMode,
 } from '@/lib/hex-heroes';
 
 type ActionMode = 'move' | 'attack' | 'skill' | null;
@@ -115,14 +113,12 @@ export default function HexPrototypeClient() {
   const board = useMemo(() => getHexBoard(HEX_RADIUS), []);
   const [team, setTeam] = useState<TeamCard[] | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [mode, setMode] = useState<HexStatMode>('hero');
   const [deployment, setDeployment] = useState<HexCell[]>([]);
   const [selectedDeployIndex, setSelectedDeployIndex] = useState(0);
   const [crystalHits, setCrystalHits] = useState<HexCrystalHits>(HEX_CRYSTAL_HITS[0]);
   const [firstTeam, setFirstTeam] = useState<HexTeam>('A');
   const [roundLimit, setRoundLimit] = useState<HexRoundLimit>(HEX_ROUND_LIMITS[0]);
   const [battle, setBattle] = useState<HexBattleState | null>(null);
-  const [battleMode, setBattleMode] = useState<HexStatMode>('hero');
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<ActionMode>(null);
   const [skillId, setSkillId] = useState<string | null>(null);
@@ -150,7 +146,7 @@ export default function HexPrototypeClient() {
     }).catch(() => setLoadError('Tim gagal dimuat. Muat ulang halaman.'));
   }, []);
 
-  const specs = useMemo(() => (team ?? []).map(card => heroToHexSpec(card, mode)), [team, mode]);
+  const specs = useMemo(() => (team ?? []).map(card => heroToHexSpec(card)), [team]);
   const crystalHp = teamCrystalHp(specs, crystalHits);
 
   const selectedUnit = battle?.units.find(unit => unit.id === selectedUnitId);
@@ -197,7 +193,6 @@ export default function HexPrototypeClient() {
   };
 
   const startBattle = () => {
-    setBattleMode(mode);
     runAction(() => createHexBattle(specs, deployment, crystalHp, firstTeam, roundLimit), 'Deployment tidak valid.');
   };
 
@@ -326,7 +321,7 @@ export default function HexPrototypeClient() {
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Menara Hex · Fase B</p>
             <h1 className="font-display text-2xl font-bold sm:text-3xl">Pertarungan Hex — Hero Anda</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {team.length} hero • {HEX_STAT_MODE_LABELS[battle ? battleMode : mode]} • lawan: Bayangan tim Anda
+              {team.length} hero • Stat Hero • lawan: Bayangan tim Anda
             </p>
           </div>
           {battle && (
@@ -367,14 +362,6 @@ export default function HexPrototypeClient() {
                 ))}
               </div>
               <div className="mt-4 flex flex-wrap gap-4">
-                <label className="flex items-center gap-2 text-sm">
-                  Mode stat
-                  <select value={mode} onChange={event => setMode(event.target.value as HexStatMode)} className="rounded-md border border-border bg-background px-2 py-1">
-                    {(Object.keys(HEX_STAT_MODE_LABELS) as HexStatMode[]).map(option => (
-                      <option key={option} value={option}>{HEX_STAT_MODE_LABELS[option]}</option>
-                    ))}
-                  </select>
-                </label>
                 <label className="flex items-center gap-2 text-sm">
                   Crystal
                   <select
@@ -418,7 +405,7 @@ export default function HexPrototypeClient() {
             <div className="rounded-lg border border-border bg-background/60 p-3 text-sm">
               <h3 className="font-semibold">Aturan Fase B</h3>
               <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
-                <li>• <strong>Stat Hero</strong>: HP/ATK dari bintang, level, dan senjata. <strong>Stat Setara</strong>: semua hero memakai stat dasar role agar taktik yang diuji.</li>
+                <li>• <strong>Stat Hero</strong>: HP/ATK selalu dari bintang, level, dan senjata hero.</li>
                 <li>• Skill aktif dan pasif yang terbuka sesuai bintang hero ikut bertarung. Cooldown dihitung per giliran tim.</li>
                 <li>• Keunggulan elemen +{Math.round(ELEMENT_ADVANTAGE_BONUS * 100)}% damage: Api › Angin › Tanah › Air › Api; Cahaya ⇄ Kegelapan. Tidak berlaku ke crystal.</li>
                 <li>• Gerak opsional sekali, lalu Serang, Skill, atau Tahan/Pass.</li>
