@@ -2,24 +2,27 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { applyXp } from '@/lib/game-data';
 import { prisma } from '@/lib/db';
-import { getCampaignStage, isStageUnlocked, parseCampaignSave } from '@/lib/hex-campaign';
+import {
+  CAMPAIGN_MAX_ACTIONS,
+  getCampaignStage,
+  isStageUnlocked,
+  parseCampaignSave,
+  replayCampaignBattle,
+} from '@/lib/hex-campaign';
 import { gameError, GameError, transactionOptions } from '@/lib/game-guards';
-import type { HexBattleState } from '@/lib/hex-battle';
+import { heroToHexSpec } from '@/lib/hex-heroes';
+import type { HexAction, HexCell } from '@/lib/hex-battle';
 
 export const dynamic = 'force-dynamic';
 
-function validWin(stageId: string, battle: HexBattleState): boolean {
-  if (!battle || !Array.isArray(battle.units) || !battle.crystals?.B || !battle.objective ||
-      battle.stage !== 'finished' || battle.winner !== 'A' || battle.draw) return false;
-  const stage = getCampaignStage(stageId);
-  if (!stage || battle.objective.type !== stage.objective) return false;
-  if (stage.objective === 'crystal') return battle.crystals.B.hp === 0;
-  if (stage.objective === 'eliminate') return battle.units.filter(unit => unit.team === 'B').every(unit => !unit.alive);
-  if (stage.objective === 'boss') {
-    return battle.units.some(unit => unit.team === 'B' && unit.objectiveTarget && !unit.alive);
-  }
-  const target = battle.units.find(unit => unit.id === 'a1' && unit.team === 'A');
-  return Boolean(target?.alive && target.cell.q === stage.escortTargetHex?.q && target.cell.r === stage.escortTargetHex?.r);
+function parseFormation(raw: unknown, size: number): HexCell[] {
+  if (!Array.isArray(raw) || raw.length !== size) throw new GameError('Formasi deployment tidak valid.');
+  return raw.map(cell => {
+    const q = Number(cell?.q);
+    const r = Number(cell?.r);
+    if (!Number.isInteger(q) || !Number.isInteger(r)) throw new GameError('Formasi deployment tidak valid.');
+    return { q, r };
+  });
 }
 
 export async function POST(request: Request) {
@@ -32,23 +35,16 @@ export async function POST(request: Request) {
     const body = await request.json();
     const stageId = typeof body?.stageId === 'string' ? body.stageId : '';
     const cardIds: unknown = body?.cardIds;
-    const battle = body?.battle as HexBattleState | undefined;
+    const actions: unknown = body?.actions;
     const stage = getCampaignStage(stageId);
     if (!stage) throw new GameError('Stage Campaign tidak ditemukan.');
     if (!Array.isArray(cardIds) || cardIds.length !== stage.partySize ||
         cardIds.some(id => typeof id !== 'string') || new Set(cardIds).size !== cardIds.length) {
       throw new GameError(`Pilih tepat ${stage.partySize} hero unik untuk misi ini.`);
     }
-    if (!battle || !validWin(stageId, battle)) throw new GameError('Hasil pertarungan tidak memenuhi objektif stage.');
-    const deployed = battle.units.filter(unit => unit.team === 'A');
-    if (deployed.length !== stage.partySize ||
-        deployed.some(unit => typeof unit.heroId !== 'string' || !cardIds.includes(unit.heroId)) ||
-        new Set(deployed.map(unit => unit.heroId)).size !== stage.partySize) {
-      throw new GameError('Party hasil pertarungan tidak sesuai dengan hero yang dikirim.');
-    }
-    const rounds = Number(battle.round);
-    if (!Number.isInteger(rounds) || rounds < 1 || rounds > stage.maxRounds) {
-      throw new GameError('Data ronde pertarungan tidak valid.');
+    const formation = parseFormation(body?.formation, stage.partySize);
+    if (!Array.isArray(actions) || actions.length < 1 || actions.length > CAMPAIGN_MAX_ACTIONS) {
+      throw new GameError('Rekaman pertarungan tidak valid.');
     }
 
     const result = await prisma.$transaction(async tx => {
@@ -63,6 +59,19 @@ export async function POST(request: Request) {
         where: { id: { in: cardIds as string[] }, ownerId: session.user.id },
       });
       if (cards.length !== stage.partySize) throw new GameError('Semua hero misi harus dimiliki akun ini.');
+
+      // The engine is deterministic, so replaying the recorded actions with server-side stats proves the win.
+      const party = (cardIds as string[]).map(id => heroToHexSpec(cards.find(card => card.id === id)!));
+      let battle;
+      try {
+        battle = replayCampaignBattle(stage, party, formation, actions as HexAction[]);
+      } catch {
+        throw new GameError('Rekaman pertarungan tidak dapat diverifikasi.');
+      }
+      if (battle.stage !== 'finished' || battle.winner !== 'A' || battle.draw) {
+        throw new GameError('Hasil pertarungan tidak memenuhi objektif stage.');
+      }
+      const rounds = battle.round;
 
       const previous = progress.clears[stage.id];
       const isFirstClear = !previous;

@@ -18,7 +18,9 @@ export type HexSkillEffect =
   | { kind: 'healArea'; radius: number; percent: number }
   | { kind: 'ward'; range: number; radius: number; reduction: number; excludeSelf?: boolean }
   | { kind: 'silence'; radius: number }
-  | { kind: 'firewall'; range: number; power: number; rounds: number };
+  | { kind: 'firewall'; range: number; power: number; rounds: number }
+  /** Marks an area now and strikes it at the start of the caster's next phase, so targets can step out. */
+  | { kind: 'telegraph'; range: number; radius: number; power: number };
 
 export type HexPassive =
   | 'executioner' | 'steadyAim' | 'ironWill' | 'slowingStrike' | 'lifeFlow'
@@ -49,6 +51,29 @@ export interface HexUnitSpec {
   level?: number;
   weaponGrade?: number | null;
   objectiveTarget?: boolean;
+  /** Bot behaviour: `defensive` units hold position until an enemy comes close. */
+  ai?: 'aggressive' | 'defensive';
+  /** Non-combatant ally (escort courier): can move or hold, never attacks. */
+  npc?: boolean;
+  /** Boss enrage: once HP drops to the threshold the unit gains ATK and calls reinforcements. */
+  bossPhase?: HexBossPhase;
+}
+
+export interface HexBossPhase {
+  atHpPercent: number;
+  atkBonus: number;
+  summon: HexUnitSpec[];
+  message: string;
+}
+
+export interface HexWarning {
+  sourceId: string;
+  team: HexTeam;
+  skillName: string;
+  cells: HexCell[];
+  power: number;
+  /** The strike lands when `state.phase` reaches this value. */
+  triggerPhase: number;
 }
 
 export interface HexStatus {
@@ -73,6 +98,7 @@ export interface HexUnit extends HexUnitSpec {
   cooldowns: Record<string, number>;
   veilRound: number;
   reborn: boolean;
+  phaseTriggered: boolean;
 }
 
 export interface HexCrystal {
@@ -99,13 +125,14 @@ export interface HexBattleState {
   round: number;
   /** Counts team phases from 0; one round is two phases. */
   phase: number;
-  roundLimit: HexRoundLimit;
+  roundLimit: number;
   winner: HexTeam | null;
   draw: boolean;
   log: string[];
   obstacles: HexCell[];
   objective: HexBattleObjective;
   strictObjective: boolean;
+  warnings: HexWarning[];
 }
 
 export type HexBattleObjective =
@@ -120,7 +147,17 @@ export interface HexBattleOptions {
   obstacles?: HexCell[];
   objective?: HexBattleObjective;
   strictObjective?: boolean;
+  /** Player-controlled NPC allies (e.g. the escort courier); not counted toward the party size. */
+  allies?: HexUnitSpec[];
+  allyFormation?: HexCell[];
 }
+
+export type HexAction =
+  | { type: 'move'; unitId: string; cell: HexCell }
+  | { type: 'attack'; unitId: string; target: HexTarget }
+  | { type: 'skill'; unitId: string; skillId: string; target: HexSkillTarget }
+  | { type: 'pass'; unitId: string }
+  | { type: 'end' };
 
 export type HexTarget =
   | { type: 'unit'; unitId: string }
@@ -135,6 +172,8 @@ export const HEX_ROUND_LIMITS = [36, 48] as const;
 export type HexRoundLimit = typeof HEX_ROUND_LIMITS[number];
 export const HEX_MAX_UNITS = 8;
 export const HEX_MAX_CAMPAIGN_UNITS = 12;
+/** Campaign stages set their own round limit within these bounds. */
+export const HEX_CAMPAIGN_ROUND_BOUNDS = { min: 6, max: 60 } as const;
 
 export const HEX_ROLE_LABELS: Record<HexRole, string> = {
   Striker: 'Striker', Ranger: 'Ranger', Mage: 'Mage', Guardian: 'Guardian', Vanguard: 'Vanguard', Support: 'Support',
@@ -244,13 +283,17 @@ export function createHexBattle(
   playerFormation: HexCell[],
   crystalHp: number,
   firstTeam: HexTeam,
-  roundLimit: HexRoundLimit,
+  roundLimit: number,
   options: HexBattleOptions = {},
 ): HexBattleState {
   if (!Number.isInteger(crystalHp) || crystalHp <= 0) {
     throw new HexBattleError('HP crystal harus berupa bilangan positif.');
   }
-  if (!HEX_ROUND_LIMITS.includes(roundLimit)) {
+  if (options.enemies) {
+    if (!Number.isInteger(roundLimit) || roundLimit < HEX_CAMPAIGN_ROUND_BOUNDS.min || roundLimit > HEX_CAMPAIGN_ROUND_BOUNDS.max) {
+      throw new HexBattleError(`Batas ronde Campaign harus ${HEX_CAMPAIGN_ROUND_BOUNDS.min}–${HEX_CAMPAIGN_ROUND_BOUNDS.max}.`);
+    }
+  } else if (!(HEX_ROUND_LIMITS as readonly number[]).includes(roundLimit)) {
     throw new HexBattleError('Batas ronde harus 36 atau 48.');
   }
   const maxTeamSize = options.enemies ? HEX_MAX_CAMPAIGN_UNITS : HEX_MAX_UNITS;
@@ -289,17 +332,32 @@ export function createHexBattle(
       playerFormation.some(position => sameHex(position, cell)))) {
     throw new HexBattleError('Rintangan tidak boleh berada di luar papan atau menutupi unit dan crystal.');
   }
+  const allies = options.allies ?? [];
+  const allyFormation = options.allyFormation ?? [];
+  if (allies.length !== allyFormation.length || allies.length > 2) {
+    throw new HexBattleError('Setiap NPC sekutu harus memiliki posisi.');
+  }
+  for (const cell of allyFormation) {
+    if (!isDeploymentHex(cell, 'A') || playerKeys.has(cellKey(cell)) ||
+        options.obstacles?.some(obstacle => sameHex(obstacle, cell))) {
+      throw new HexBattleError('NPC sekutu harus berada pada hex deployment A yang kosong.');
+    }
+    playerKeys.add(cellKey(cell));
+  }
   const escortObjective = options.objective?.type === 'escort' ? options.objective : undefined;
   if (escortObjective &&
       (!isOnHexBoard(escortObjective.goal) ||
-        !team.some((_, index) => `a${index + 1}` === escortObjective.targetUnitId))) {
+        options.obstacles?.some(obstacle => sameHex(obstacle, escortObjective.goal)) ||
+        ![...team.map((_, index) => `a${index + 1}`), ...allies.map((_, index) => `n${index + 1}`)]
+          .includes(escortObjective.targetUnitId))) {
     throw new HexBattleError('Target dan hex tujuan pengawalan tidak valid.');
   }
 
   const playerUnits = playerFormation.map((cell, index) => makeUnit(`a${index + 1}`, 'A', { ...cell }, team[index]));
+  const allyUnits = allyFormation.map((cell, index) => makeUnit(`n${index + 1}`, 'A', { ...cell }, allies[index]));
   const enemyUnits = enemyFormation.map((cell, index) => makeUnit(`b${index + 1}`, 'B', { ...cell }, enemies[index]));
   const units = options.enemies
-    ? [...playerUnits, ...enemyUnits]
+    ? [...playerUnits, ...allyUnits, ...enemyUnits]
     : playerUnits.flatMap((playerUnit, index) => [playerUnit, enemyUnits[index]]);
   const objective = options.objective ?? { type: 'crystal' as const };
 
@@ -324,6 +382,7 @@ export function createHexBattle(
       ? { ...objective, goal: { ...objective.goal } }
       : { ...objective },
     strictObjective: options.strictObjective ?? false,
+    warnings: [],
   };
 }
 
@@ -345,6 +404,7 @@ function makeUnit(id: string, team: HexTeam, cell: HexCell, spec: HexUnitSpec): 
     cooldowns: {},
     veilRound: 0,
     reborn: false,
+    phaseTriggered: false,
   };
 }
 
@@ -367,6 +427,7 @@ function cloneBattle(state: HexBattleState): HexBattleState {
       ? { ...state.objective, goal: { ...state.objective.goal } }
       : { ...state.objective },
     log: [...state.log],
+    warnings: (state.warnings ?? []).map(warning => ({ ...warning, cells: warning.cells.map(cell => ({ ...cell })) })),
   };
 }
 
@@ -587,7 +648,7 @@ function enemyTargets(state: HexBattleState, unit: HexUnit, includeCrystal = tru
 
 export function getLegalHexTargets(state: HexBattleState, unitId: string): HexTarget[] {
   const unit = findUnit(state, unitId);
-  if (!unit || !unit.alive) return [];
+  if (!unit || !unit.alive || unit.npc) return [];
   return enemyTargets(state, unit).filter(target => canAttackFromCell(state, unit, unit.cell, target));
 }
 
@@ -690,7 +751,10 @@ function applyDamage(state: HexBattleState, victim: HexUnit, amount: number, pre
   }
   victim.hp = Math.max(0, victim.hp - remaining);
   appendLog(state, `${prefix} -${amount}${absorbed ? ` (${absorbed} diserap perisai)` : ''} → ${victim.name} ${victim.hp}/${victim.maxHp} HP.`);
-  if (victim.hp > 0) return;
+  if (victim.hp > 0) {
+    triggerBossPhase(state, victim);
+    return;
+  }
   if (victim.passives.includes('rebirth') && !victim.reborn) {
     victim.reborn = true;
     victim.hp = Math.max(1, Math.round(victim.maxHp * 0.3));
@@ -701,6 +765,33 @@ function applyDamage(state: HexBattleState, victim: HexUnit, amount: number, pre
   victim.shield = 0;
   appendLog(state, `${victim.name} kalah.`);
   resolveObjective(state);
+}
+
+function freeCellsNear(state: HexBattleState, origin: HexCell): HexCell[] {
+  const blocked = new Set([...occupiedKeys(state), ...crystalKeys(state), ...state.obstacles.map(cellKey)]);
+  return getHexBoard()
+    .filter(cell => !blocked.has(cellKey(cell)))
+    .sort((a, b) => hexDistance(a, origin) - hexDistance(b, origin) || a.q - b.q || a.r - b.r);
+}
+
+function triggerBossPhase(state: HexBattleState, boss: HexUnit): void {
+  const phase = boss.bossPhase;
+  if (!phase || boss.phaseTriggered || boss.hp > boss.maxHp * phase.atHpPercent) return;
+  boss.phaseTriggered = true;
+  boss.atk = Math.round(boss.atk * (1 + phase.atkBonus));
+  appendLog(state, `${boss.name}: ${phase.message} (ATK +${Math.round(phase.atkBonus * 100)}%).`);
+  const cells = freeCellsNear(state, boss.cell);
+  let nextIndex = state.units.filter(unit => unit.team === boss.team).length + 1;
+  phase.summon.forEach((spec, index) => {
+    const cell = cells[index];
+    if (!cell) return;
+    const summoned = makeUnit(`${boss.team === 'A' ? 'a' : 'b'}${nextIndex}`, boss.team, { ...cell }, spec);
+    nextIndex += 1;
+    summoned.acted = state.activeTeam === boss.team;
+    summoned.moved = summoned.acted;
+    state.units.push(summoned);
+    appendLog(state, `${summoned.name} muncul di (${cell.q},${cell.r}).`);
+  });
 }
 
 function finishObjective(state: HexBattleState, winner: HexTeam, message: string): void {
@@ -813,6 +904,7 @@ export function getHexSkillTargets(state: HexBattleState, unitId: string, skillI
     case 'dash':
       return enemyTargets(state, unit).filter(target => dashLandings(state, unit, effect, targetCell(state, target)!).length > 0);
     case 'area':
+    case 'telegraph':
       return enemyTargets(state, unit, false).filter(target =>
         canAttackFromCell(state, unit, unit.cell, target, effect.range));
     case 'nova':
@@ -879,6 +971,7 @@ export function getHexSkillArea(state: HexBattleState, unitId: string, skillId: 
   const board = getHexBoard();
   switch (effect.kind) {
     case 'area':
+    case 'telegraph':
       return board.filter(cell => hexDistance(cell, origin) <= effect.radius);
     case 'nova':
     case 'silence':
@@ -1005,6 +1098,17 @@ export function castHexSkill(state: HexBattleState, unitId: string, skillId: str
       appendLog(next, `${caster.name} memakai ${skill.name}: ${enemies.length} lawan tidak dapat memakai skill.`);
       break;
     }
+    case 'telegraph':
+      next.warnings.push({
+        sourceId: caster.id,
+        team: caster.team,
+        skillName: skill.name,
+        cells: area.map(cell => ({ ...cell })),
+        power: effect.power,
+        triggerPhase: next.phase + ONE_ROUND,
+      });
+      appendLog(next, `${caster.name} mempersiapkan ${skill.name}! ${area.length} hex akan dihantam pada giliran berikutnya.`);
+      break;
     case 'firewall': {
       const damage = Math.max(1, Math.round(caster.atk * effect.power));
       for (const cell of area) {
@@ -1045,12 +1149,33 @@ function finishOnTimeout(state: HexBattleState): void {
   appendLog(state, `Ronde ${state.roundLimit} berakhir. Tim ${state.winner} menang lewat persentase HP crystal.`);
 }
 
+function resolveWarnings(state: HexBattleState): void {
+  const due = state.warnings.filter(warning => warning.triggerPhase <= state.phase);
+  state.warnings = state.warnings.filter(warning => warning.triggerPhase > state.phase);
+  for (const warning of due) {
+    const source = findUnit(state, warning.sourceId);
+    if (!source?.alive) {
+      appendLog(state, `${warning.skillName} batal karena penggunanya telah kalah.`);
+      continue;
+    }
+    const victims = state.units.filter(unit => unit.alive && unit.team !== warning.team &&
+      warning.cells.some(cell => sameHex(cell, unit.cell)));
+    if (!victims.length) appendLog(state, `${warning.skillName} milik ${source.name} tidak mengenai siapa pun.`);
+    for (const victim of victims) {
+      if (state.stage !== 'battle') return;
+      strikeUnit(state, source, victim, warning.power, `menghantamkan ${warning.skillName} pada`, { area: true });
+    }
+  }
+}
+
 function startPhase(state: HexBattleState): void {
   for (const unit of state.units) {
     unit.statuses = unit.statuses.filter(status => status.untilPhase > state.phase);
     if (unit.shield > 0 && unit.shieldUntilPhase <= state.phase) unit.shield = 0;
   }
   state.hazards = state.hazards.filter(hazard => hazard.untilPhase > state.phase);
+  resolveWarnings(state);
+  if (state.stage !== 'battle') return;
   for (const healer of state.units.filter(unit => unit.alive && unit.team === state.activeTeam && unit.passives.includes('lifeFlow'))) {
     for (const ally of state.units.filter(unit => unit.alive && unit.team === healer.team && unit.id !== healer.id &&
       hexDistance(unit.cell, healer.cell) === 1 && unit.hp < unit.maxHp)) {
@@ -1098,20 +1223,61 @@ export function endHexPhase(state: HexBattleState): HexBattleState {
   return next;
 }
 
+/** Cells the unit should advance toward, depending on the battle objective. */
+function botGoalCells(state: HexBattleState, unit: HexUnit): HexCell[] {
+  const objective = state.objective;
+  if (objective.type === 'escort') {
+    const escorted = state.units.find(candidate => candidate.id === objective.targetUnitId && candidate.alive);
+    if (unit.id === objective.targetUnitId) return [objective.goal];
+    if (unit.team === 'B' && escorted) return [escorted.cell];
+  }
+  if (objective.type === 'boss' && unit.team === 'A') {
+    const boss = state.units.find(candidate => candidate.team === 'B' && candidate.objectiveTarget && candidate.alive);
+    if (boss) return [boss.cell];
+  }
+  return enemiesOf(state, unit).filter(enemy => !enemy.npc || unit.team === 'B').map(enemy => enemy.cell);
+}
+
 function chooseBotMove(state: HexBattleState, unit: HexUnit): HexCell | undefined {
   const enemy = otherTeam(unit.team);
-  const targetCrystal = state.crystals[enemy];
   const enemyHazards = new Set(state.hazards.filter(hazard => hazard.team !== unit.team).map(hazard => cellKey(hazard.cell)));
+  const dangerCells = new Set(state.warnings.filter(warning => warning.team !== unit.team)
+    .flatMap(warning => warning.cells.map(cellKey)));
   const reachable = getReachableHexes(state, unit.id).filter(cell => !enemyHazards.has(cellKey(cell)));
-  const firingCells = reachable.filter(cell =>
-    canAttackFromCell(state, unit, cell, { type: 'crystal', team: enemy }),
-  );
-  const candidates = firingCells.length > 0 ? firingCells : reachable;
-  return candidates.sort((a, b) =>
-    hexDistance(a, targetCrystal.cell) - hexDistance(b, targetCrystal.cell) ||
-    a.q - b.q ||
-    a.r - b.r,
-  )[0];
+  const threatened = dangerCells.has(cellKey(unit.cell));
+  if (!threatened && unit.ai === 'defensive' && !enemiesOf(state, unit).some(foe =>
+    hexDistance(foe.cell, unit.cell) <= getUnitMovement(unit) + getBasicAttackRange(unit) + 1)) {
+    return undefined;
+  }
+  if (state.objective.type === 'crystal') {
+    const targetCrystal = state.crystals[enemy];
+    const firingCells = reachable.filter(cell =>
+      canAttackFromCell(state, unit, cell, { type: 'crystal', team: enemy }),
+    );
+    const candidates = firingCells.length > 0 ? firingCells : reachable;
+    return candidates.sort((a, b) =>
+      hexDistance(a, targetCrystal.cell) - hexDistance(b, targetCrystal.cell) ||
+      a.q - b.q ||
+      a.r - b.r,
+    )[0];
+  }
+
+  const goals = botGoalCells(state, unit);
+  if (!goals.length) return undefined;
+  const distanceToGoal = (cell: HexCell) => Math.min(...goals.map(goal => hexDistance(cell, goal)));
+  const safe = reachable.filter(cell => !dangerCells.has(cellKey(cell)));
+  if (dangerCells.has(cellKey(unit.cell)) && safe.length) {
+    return safe.sort((a, b) => distanceToGoal(a) - distanceToGoal(b) || a.q - b.q || a.r - b.r)[0];
+  }
+  const pool = safe.length ? safe : reachable;
+  const escortGoal = state.objective.type === 'escort' && unit.id === state.objective.targetUnitId;
+  const firing = escortGoal || unit.npc ? [] : pool.filter(cell =>
+    enemiesOf(state, unit).some(foe => canAttackFromCell(state, unit, cell, { type: 'unit', unitId: foe.id })));
+  const candidates = firing.length ? firing : pool;
+  const current = distanceToGoal(unit.cell);
+  const best = [...candidates].sort((a, b) => distanceToGoal(a) - distanceToGoal(b) || a.q - b.q || a.r - b.r)[0];
+  if (!best || (!firing.length && distanceToGoal(best) >= current)) return undefined;
+  return best;
 }
 
 /** Rough value of a resulting state for the acting team: crystal damage first, then unit HP swing and kills. */
@@ -1120,9 +1286,30 @@ function scoreOutcome(before: HexBattleState, after: HexBattleState, team: HexTe
   const enemy = otherTeam(team);
   let score = (before.crystals[enemy].hp - after.crystals[enemy].hp) * 10;
   let offense = score;
+  const escortId = before.objective.type === 'escort' ? before.objective.targetUnitId : undefined;
+  for (const warning of after.warnings.slice(before.warnings.length)) {
+    const source = findUnit(after, warning.sourceId)!;
+    const threat = after.units
+      .filter(unit => unit.alive && unit.team !== warning.team && warning.cells.some(cell => sameHex(cell, unit.cell)))
+      .reduce((sum, unit) => sum + computeHexDamage(source, unit, warning.power, { area: true }) *
+        (unit.id === escortId ? 3 : 1), 0);
+    score += threat * 0.6;
+    offense += threat * 0.6;
+  }
   for (const unit of after.units) {
-    const previous = findUnit(before, unit.id)!;
-    const hpSwing = (previous.hp + previous.shield) - (unit.hp + unit.shield);
+    const previous = findUnit(before, unit.id);
+    if (!previous) continue;
+    if (unit.team !== team && unit.veilRound !== previous.veilRound) {
+      // Baiting out Selubung Malam opens the target for the rest of the team this round.
+      score += 0.05 * unit.maxHp;
+      offense += 0.05 * unit.maxHp;
+    }
+    const focus = unit.id === escortId && unit.team !== team ? 3 : 1;
+    // Forcing a rebirth spends the passive: count the HP removed, not the HP restored.
+    const rebirthUsed = !previous.reborn && unit.reborn;
+    const hpSwing = (rebirthUsed
+      ? previous.hp + previous.shield + 0.3 * unit.maxHp
+      : (previous.hp + previous.shield) - (unit.hp + unit.shield)) * focus;
     const killed = previous.alive && !unit.alive;
     const weight = unit.team === team ? -1.5 : 1;
     score += weight * (hpSwing + (killed ? unit.maxHp : 0));
@@ -1150,8 +1337,19 @@ export function runHexBotPhase(state: HexBattleState): HexBattleState {
   if (state.stage !== 'battle' || state.activeTeam !== 'B') {
     throw new HexBattleError('Bot hanya dapat bertindak pada fase Tim B.');
   }
+  return runBotForActiveTeam(state);
+}
+
+/** Lets the bot play whichever team is active; used by balance simulations. */
+export function runHexAutoPhase(state: HexBattleState): HexBattleState {
+  if (state.stage !== 'battle') throw new HexBattleError('Pertarungan sudah selesai.');
+  return runBotForActiveTeam(state);
+}
+
+function runBotForActiveTeam(state: HexBattleState): HexBattleState {
+  const team = state.activeTeam;
   let next = cloneBattle(state);
-  const botUnitIds = next.units.filter(unit => unit.team === 'B' && unit.alive).map(unit => unit.id);
+  const botUnitIds = next.units.filter(unit => unit.team === team && unit.alive).map(unit => unit.id);
   for (const unitId of botUnitIds) {
     const unit = findUnit(next, unitId);
     if (!unit?.alive || unit.acted || next.stage !== 'battle') continue;
@@ -1163,7 +1361,7 @@ export function runHexBotPhase(state: HexBattleState): HexBattleState {
     }
     const destination = chooseBotMove(next, unit);
     if (destination) next = moveHexUnit(next, unitId, destination);
-    if (!findUnit(next, unitId)!.alive) continue;
+    if (!findUnit(next, unitId)!.alive || next.stage !== 'battle') continue;
     next = chooseBotAction(next, unitId, false) ?? passHexUnit(next, unitId);
   }
   return next.stage === 'battle' ? endHexPhase(next) : next;
@@ -1171,4 +1369,30 @@ export function runHexBotPhase(state: HexBattleState): HexBattleState {
 
 export function startHexBotIfNeeded(state: HexBattleState): HexBattleState {
   return state.stage === 'battle' && state.activeTeam === 'B' ? runHexBotPhase(state) : state;
+}
+
+/** Applies one recorded player action, then lets the bot take its phase if it is now Team B's turn. */
+export function applyHexAction(state: HexBattleState, action: HexAction): HexBattleState {
+  if (!action || typeof action !== 'object') throw new HexBattleError('Aksi tidak valid.');
+  let next: HexBattleState;
+  switch (action.type) {
+    case 'move':
+      next = moveHexUnit(state, String(action.unitId), { q: Number(action.cell?.q), r: Number(action.cell?.r) });
+      break;
+    case 'attack':
+      next = attackHexTarget(state, String(action.unitId), action.target);
+      break;
+    case 'skill':
+      next = castHexSkill(state, String(action.unitId), String(action.skillId), action.target);
+      break;
+    case 'pass':
+      next = passHexUnit(state, String(action.unitId));
+      break;
+    case 'end':
+      next = endHexPhase(state);
+      break;
+    default:
+      throw new HexBattleError('Aksi tidak dikenal.');
+  }
+  return startHexBotIfNeeded(next);
 }

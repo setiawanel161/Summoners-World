@@ -1,6 +1,6 @@
 # Spesifikasi Desain Game — Menara Hex
 
-**Versi:** 0.19
+**Versi:** 0.20
 **Status:** Draft desain utama; vertical slice kecil disetujui untuk uji internal
 **Cakupan:** Aturan inti, pertarungan crystal, karakter, progresi, narasi, dan batas prototipe
 
@@ -336,4 +336,28 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 
 **Arah owner (v0.19):** Campaign wajib memakai Stat Hero; durasi stage tidak dibatasi target; Campaign **dimatangkan lebih dulu** sebelum Dungeon.
 
-**Berikutnya:** Pematangan Campaign (Fase C.1), lalu Dungeon (farming bahan herbal/bijih & XP), Quest (harian/mingguan), dan Lantai 2+. Duel/PvP dievaluasi setelah Campaign terbukti.
+**Fase C.1 — Pematangan Campaign (v0.20, selesai; angka kerja menunggu playtest owner):**
+- **Lantai 1–10 lengkap = 50 stage** (5 stage per lantai, stage ke-5 selalu Boss). Setiap lantai punya tema, nama musuh, dan boss unik. Objektif tetap tunggal per stage (kombinasi mulai Lantai 11 sesuai Fase C).
+
+  | Lantai | Tema | Boss | Ciri boss |
+  |---|---|---|---|
+  | 1 | Gerbang Menara | Golem Kristal | Iron Will, telegraph |
+  | 2 | Rawa Kabut | Ratu Lintah Rawa | Penyembuhan, telegraph |
+  | 3 | Hutan Bara | Serigala Bara | Dash, Executioner |
+  | 4 | Tebing Angin | Harpy Badai | Tembakan jarak jauh |
+  | 5 | Katedral Cahaya | Malaikat Penghakim | Heal area, Iron Will |
+  | 6 | Ruang Bayang | Bayang Kembar | Selubung Malam, dash |
+  | 7 | Taman Kristal | Hydra Kristal | Bangkit kembali, nova |
+  | 8 | Tungku Lava | Raja Magma | Mahkota Bara, Iron Will |
+  | 9 | Puncak Badai | Roh Petir | Silence, telegraph berantai |
+  | 10 | Takhta Gerhana | Penguasa Gerhana | Bangkit, Selubung Malam, silence, nova |
+- **Mekanik boss:** (1) **Telegraph** — boss menandai area (hex oranye bertanda "!"); serangan jatuh di awal fase boss berikutnya dan mengenai siapa pun yang masih di area (pemain punya satu fase untuk menghindar; batal bila boss kalah). (2) **Fase 2** pada 50% HP — ATK boss naik dan boss memanggil pengawal.
+- **Pengawalan:** target adalah **Kurir NPC** (bukan hero pemain) yang digerakkan pemain, tidak bisa menyerang, dan harus mencapai hex GOAL di sisi lawan; misi gagal bila Kurir gugur. Lawan berjaga di sekitar GOAL.
+- **Musuh:** kekuatan = `0,75 × 1,2^(lantai−1) × (1 + 0,05 × (stage−1))` dari hero 1★ baru (100%). Skill role mulai Lantai 2, pasif role mulai Lantai 6. Guardian/Vanguard penjaga crystal dan pengawal boss bersikap **defensif**.
+- **Party & ronde per stage:** party 6–12 (naik per lantai; boss +4, crystal +2); batas ronde per objektif: eliminasi 20, crystal 24, pengawalan 18, boss 30.
+- **Deployment manual:** pemain memilih party lalu menempatkan setiap hero di zona biru sebelum bertarung (posisi musuh dan Kurir terlihat).
+- **Hadiah diverifikasi server:** klien mengirim party, formasi, dan rekaman aksi; server memutar ulang pertarungan (engine deterministik) dengan stat hero dari database dan hanya memberi hadiah bila hasilnya menang.
+- **Kurva kesulitan (simulasi bot-vs-bot `scripts/hex-campaign-balance.ts`, kekuatan minimum party relatif hero 1★ baru; bot lebih lemah dari manusia sehingga angka ini batas atas):** Lantai 1 ≈ 0,75–1,25 · Lantai 3 ≈ 1,25–2 · Lantai 5 ≈ 2–3 · Lantai 7 ≈ 3–5 · Lantai 9 ≈ 5–7 · Boss Lantai 10 ≈ 10. Sebagai acuan, hero 3★ yang dinaikkan ke 5★ level maks ≈ 5,6 dan hero 4★→6★ ≈ 11,4 (senjata menambah hingga +35%).
+- Regresi: `scripts/hex-campaign-regression.ts` (50 stage, Kurir, telegraph, fase boss, replay).
+
+**Berikutnya:** Dungeon (farming bahan herbal/bijih & XP untuk menutup tembok kesulitan Campaign), lalu Quest (harian/mingguan) dan Lantai 11+ dengan kombinasi objektif. Duel/PvP dievaluasi setelah Campaign terbukti.
