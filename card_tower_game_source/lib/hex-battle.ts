@@ -48,6 +48,7 @@ export interface HexUnitSpec {
   star?: number;
   level?: number;
   weaponGrade?: number | null;
+  objectiveTarget?: boolean;
 }
 
 export interface HexStatus {
@@ -102,6 +103,23 @@ export interface HexBattleState {
   winner: HexTeam | null;
   draw: boolean;
   log: string[];
+  obstacles: HexCell[];
+  objective: HexBattleObjective;
+  strictObjective: boolean;
+}
+
+export type HexBattleObjective =
+  | { type: 'crystal' }
+  | { type: 'eliminate' }
+  | { type: 'boss' }
+  | { type: 'escort'; targetUnitId: string; goal: HexCell };
+
+export interface HexBattleOptions {
+  enemies?: HexUnitSpec[];
+  enemyFormation?: HexCell[];
+  obstacles?: HexCell[];
+  objective?: HexBattleObjective;
+  strictObjective?: boolean;
 }
 
 export type HexTarget =
@@ -116,6 +134,7 @@ export const HEX_RADIUS = 5;
 export const HEX_ROUND_LIMITS = [36, 48] as const;
 export type HexRoundLimit = typeof HEX_ROUND_LIMITS[number];
 export const HEX_MAX_UNITS = 8;
+export const HEX_MAX_CAMPAIGN_UNITS = 12;
 
 export const HEX_ROLE_LABELS: Record<HexRole, string> = {
   Striker: 'Striker', Ranger: 'Ranger', Mage: 'Mage', Guardian: 'Guardian', Vanguard: 'Vanguard', Support: 'Support',
@@ -226,6 +245,7 @@ export function createHexBattle(
   crystalHp: number,
   firstTeam: HexTeam,
   roundLimit: HexRoundLimit,
+  options: HexBattleOptions = {},
 ): HexBattleState {
   if (!Number.isInteger(crystalHp) || crystalHp <= 0) {
     throw new HexBattleError('HP crystal harus berupa bilangan positif.');
@@ -233,8 +253,9 @@ export function createHexBattle(
   if (!HEX_ROUND_LIMITS.includes(roundLimit)) {
     throw new HexBattleError('Batas ronde harus 36 atau 48.');
   }
-  if (team.length < 1 || team.length > HEX_MAX_UNITS) {
-    throw new HexBattleError(`Tim harus berisi 1–${HEX_MAX_UNITS} unit.`);
+  const maxTeamSize = options.enemies ? HEX_MAX_CAMPAIGN_UNITS : HEX_MAX_UNITS;
+  if (team.length < 1 || team.length > maxTeamSize) {
+    throw new HexBattleError(`Tim harus berisi 1–${maxTeamSize} unit.`);
   }
   if (playerFormation.length !== team.length) {
     throw new HexBattleError('Setiap unit tim harus memiliki posisi deployment.');
@@ -250,10 +271,37 @@ export function createHexBattle(
     playerKeys.add(cellKey(cell));
   }
 
-  const units: HexUnit[] = playerFormation.flatMap((cell, index) => [
-    makeUnit(`a${index + 1}`, 'A', { ...cell }, team[index]),
-    makeUnit(`b${index + 1}`, 'B', reflectHex(cell), { ...team[index], name: `Bayangan ${team[index].name}` }),
-  ]);
+  const enemies = options.enemies ?? team.map(spec => ({ ...spec, name: `Bayangan ${spec.name}` }));
+  const enemyFormation = options.enemyFormation ?? playerFormation.map(reflectHex).slice(0, enemies.length);
+  if (enemies.length < 1 || enemies.length > HEX_MAX_CAMPAIGN_UNITS || enemyFormation.length !== enemies.length) {
+    throw new HexBattleError(`Formasi lawan harus berisi 1–${HEX_MAX_CAMPAIGN_UNITS} unit.`);
+  }
+  const enemyKeys = new Set<string>();
+  for (const cell of enemyFormation) {
+    if (!isDeploymentHex(cell, 'B') || enemyKeys.has(cellKey(cell)) ||
+        options.obstacles?.some(obstacle => sameHex(obstacle, cell))) {
+      throw new HexBattleError('Formasi lawan harus berada pada hex deployment B yang unik.');
+    }
+    enemyKeys.add(cellKey(cell));
+  }
+  if (options.obstacles?.some(cell => !isOnHexBoard(cell) ||
+      sameHex(cell, { q: -4, r: 0 }) || sameHex(cell, { q: 4, r: 0 }) ||
+      playerFormation.some(position => sameHex(position, cell)))) {
+    throw new HexBattleError('Rintangan tidak boleh berada di luar papan atau menutupi unit dan crystal.');
+  }
+  const escortObjective = options.objective?.type === 'escort' ? options.objective : undefined;
+  if (escortObjective &&
+      (!isOnHexBoard(escortObjective.goal) ||
+        !team.some((_, index) => `a${index + 1}` === escortObjective.targetUnitId))) {
+    throw new HexBattleError('Target dan hex tujuan pengawalan tidak valid.');
+  }
+
+  const playerUnits = playerFormation.map((cell, index) => makeUnit(`a${index + 1}`, 'A', { ...cell }, team[index]));
+  const enemyUnits = enemyFormation.map((cell, index) => makeUnit(`b${index + 1}`, 'B', { ...cell }, enemies[index]));
+  const units = options.enemies
+    ? [...playerUnits, ...enemyUnits]
+    : playerUnits.flatMap((playerUnit, index) => [playerUnit, enemyUnits[index]]);
+  const objective = options.objective ?? { type: 'crystal' as const };
 
   return {
     stage: 'battle',
@@ -271,6 +319,11 @@ export function createHexBattle(
     winner: null,
     draw: false,
     log: [`Pertarungan dimulai. Tim ${firstTeam} mendapat fase pertama.`],
+    obstacles: (options.obstacles ?? []).map(cell => ({ ...cell })),
+    objective: objective.type === 'escort'
+      ? { ...objective, goal: { ...objective.goal } }
+      : { ...objective },
+    strictObjective: options.strictObjective ?? false,
   };
 }
 
@@ -309,6 +362,10 @@ function cloneBattle(state: HexBattleState): HexBattleState {
       B: { ...state.crystals.B, cell: { ...state.crystals.B.cell } },
     },
     hazards: state.hazards.map(hazard => ({ ...hazard, cell: { ...hazard.cell } })),
+    obstacles: state.obstacles.map(cell => ({ ...cell })),
+    objective: state.objective.type === 'escort'
+      ? { ...state.objective, goal: { ...state.objective.goal } }
+      : { ...state.objective },
     log: [...state.log],
   };
 }
@@ -360,9 +417,12 @@ function getBlockedCells(
     ...(ignoresUnits ? [] : state.units
       .filter(unit => unit.alive && unit.id !== source.id && unit.id !== targetUnitId)
       .map(unit => unit.cell)),
-    ...(['A', 'B'] as const)
-      .filter(team => team !== targetCrystalTeam)
-      .map(team => state.crystals[team].cell),
+    ...(state.objective.type === 'crystal'
+      ? (['A', 'B'] as const)
+        .filter(team => team !== targetCrystalTeam)
+        .map(team => state.crystals[team].cell)
+      : []),
+    ...state.obstacles,
   ];
 }
 
@@ -457,7 +517,9 @@ function occupiedKeys(state: HexBattleState, exceptId?: string): Set<string> {
 }
 
 function crystalKeys(state: HexBattleState): Set<string> {
-  return new Set([cellKey(state.crystals.A.cell), cellKey(state.crystals.B.cell)]);
+  return state.objective.type === 'crystal'
+    ? new Set([cellKey(state.crystals.A.cell), cellKey(state.crystals.B.cell)])
+    : new Set();
 }
 
 /** Cells reachable within `steps`, passing allies but not enemies or crystals; occupied cells are excluded. */
@@ -465,6 +527,7 @@ function reachableFrom(state: HexBattleState, unit: HexUnit, steps: number): Hex
   const occupied = occupiedKeys(state, unit.id);
   const blocked = new Set([
     ...crystalKeys(state),
+    ...state.obstacles.map(cellKey),
     ...state.units
       .filter(candidate => candidate.alive && candidate.team !== unit.team)
       .map(candidate => cellKey(candidate.cell)),
@@ -518,7 +581,7 @@ function enemyTargets(state: HexBattleState, unit: HexUnit, includeCrystal = tru
   const targets: HexTarget[] = state.units
     .filter(candidate => candidate.team === enemy && candidate.alive)
     .map(candidate => ({ type: 'unit', unitId: candidate.id }));
-  if (includeCrystal) targets.push({ type: 'crystal', team: enemy });
+  if (includeCrystal && state.objective.type === 'crystal') targets.push({ type: 'crystal', team: enemy });
   return targets;
 }
 
@@ -555,6 +618,7 @@ export function moveHexUnit(state: HexBattleState, unitId: string, destination: 
   movingUnit.moved = true;
   appendLog(next, `${movingUnit.name} bergerak dari (${from.q},${from.r}) ke (${destination.q},${destination.r}).`);
   applyHazard(next, movingUnit);
+  resolveObjective(next);
   return next;
 }
 
@@ -636,6 +700,43 @@ function applyDamage(state: HexBattleState, victim: HexUnit, amount: number, pre
   victim.alive = false;
   victim.shield = 0;
   appendLog(state, `${victim.name} kalah.`);
+  resolveObjective(state);
+}
+
+function finishObjective(state: HexBattleState, winner: HexTeam, message: string): void {
+  if (state.stage !== 'battle') return;
+  state.stage = 'finished';
+  state.winner = winner;
+  state.draw = false;
+  appendLog(state, message);
+}
+
+function resolveObjective(state: HexBattleState): void {
+  if (state.stage !== 'battle' || state.objective.type === 'crystal') return;
+  const objective = state.objective;
+  const livingA = state.units.filter(unit => unit.team === 'A' && unit.alive);
+  const livingB = state.units.filter(unit => unit.team === 'B' && unit.alive);
+  if (objective.type === 'escort') {
+    const target = state.units.find(unit => unit.id === objective.targetUnitId);
+    if (!target?.alive) {
+      finishObjective(state, 'B', `${target?.name ?? 'Target'} gugur; pengawalan gagal.`);
+    } else if (sameHex(target.cell, objective.goal)) {
+      finishObjective(state, 'A', `${target.name} mencapai hex tujuan; pengawalan berhasil.`);
+    }
+    return;
+  }
+  if (livingA.length === 0) {
+    finishObjective(state, 'B', 'Seluruh unit pemain telah dikalahkan.');
+    return;
+  }
+  if (state.objective.type === 'eliminate' && livingB.length === 0) {
+    finishObjective(state, 'A', 'Seluruh lawan telah dikalahkan.');
+    return;
+  }
+  if (state.objective.type === 'boss') {
+    const boss = state.units.find(unit => unit.team === 'B' && unit.objectiveTarget);
+    if (!boss?.alive) finishObjective(state, 'A', 'Boss Monster telah dikalahkan.');
+  }
 }
 
 /** Returns false when Selubung Malam negated the hit. */
@@ -734,7 +835,7 @@ export function getHexSkillTargets(state: HexBattleState, unitId: string, skillI
           .filter(ally => hexDistance(ally.cell, unit.cell) <= effect.range)
           .map(ally => ({ type: 'unit', unitId: ally.id }));
     case 'firewall': {
-      const blocked = new Set([...occupiedKeys(state), ...crystalKeys(state)]);
+      const blocked = new Set([...occupiedKeys(state), ...crystalKeys(state), ...state.obstacles.map(cellKey)]);
       return getHexBoard()
         .filter(cell => hexDistance(cell, unit.cell) <= effect.range && hexDistance(cell, unit.cell) > 0 && !blocked.has(cellKey(cell)))
         .map(cell => ({ type: 'cell', cell }));
@@ -796,7 +897,7 @@ export function getHexSkillArea(state: HexBattleState, unitId: string, skillId: 
 
 function pushAway(state: HexBattleState, source: HexCell, victim: HexUnit): void {
   if (!victim.alive) return;
-  const blocked = new Set([...occupiedKeys(state, victim.id), ...crystalKeys(state)]);
+  const blocked = new Set([...occupiedKeys(state, victim.id), ...crystalKeys(state), ...state.obstacles.map(cellKey)]);
   const distance = hexDistance(source, victim.cell);
   const destination = neighbors(victim.cell)
     .filter(cell => isOnHexBoard(cell) && !blocked.has(cellKey(cell)) && hexDistance(source, cell) > distance)[0];
@@ -925,6 +1026,10 @@ export function passHexUnit(state: HexBattleState, unitId: string): HexBattleSta
 }
 
 function finishOnTimeout(state: HexBattleState): void {
+  if (state.strictObjective || state.objective.type !== 'crystal') {
+    finishObjective(state, 'B', `Batas ${state.roundLimit} ronde habis; objektif belum tercapai.`);
+    return;
+  }
   const a = state.crystals.A;
   const b = state.crystals.B;
   const aScore = a.hp * b.maxHp;

@@ -325,4 +325,13 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 
 **Fase B (selesai, menunggu approval angka kerja):** `lib/hex-battle.ts` menerima `HexUnitSpec` (role, elemen, HP/ATK, skill, pasif) dan menjalankan skill, status, perisai, hazard, elemen, serta bot yang menilai skill. `lib/hex-heroes.ts` mengubah kartu pemain menjadi unit (Stat Hero/Stat Setara) dan menghitung HP crystal. Efek pertarungan setiap skill disimpan pada `HeroSkill.battle`/`battlePassive` di `lib/game-data.ts`. Pertarungan tetap berjalan di klien tanpa API/skema baru. Tes: `scripts/hex-battle-regression.ts`.
 
-**Berikutnya:** campaign hex dengan lawan yang dirancang, peta, objektif, reward XP/bahan, dan simpan state di server. Duel/PvP dievaluasi setelah campaign terbukti.
+**Fase C — Desain Campaign (disetujui):**
+- Campaign dirancang **sangat sulit** agar mendaki menara membutuhkan waktu lama; **Dungeon & Quest** hadir untuk menutup celah kekuatan (farming XP, Gold, Racikan Herbal, Bijih).
+- **Lantai 1–10 (Tier Dasar):** satu objektif tunggal per stage, belum ada kombinasi objektif.
+- **Setiap 10 lantai (11–20, 21+, dst.):** kesulitan naik tajam dan mulai memakai **kombinasi objektif** (mis. Boss + Pengawalan).
+- **Boss Monster** wajib hadir di setiap kelipatan 5 stage (5, 10, 15, ...).
+- **Empat tipe objektif:** `crystal` (hancurkan crystal), `eliminate` (habisi semua lawan), `escort` (kawal target ke hex tujuan), dan `boss` (kalahkan Boss Monster).
+- **Ukuran party bervariasi per stage:** **6–12 hero** tergantung misi.
+- **Vertical Slice Lantai 1 (Stage 1–5):** `lib/hex-campaign.ts`, API `/api/game/campaign` & `/api/game/campaign/complete` (progres tersimpan di `User.campaignBattle` tanpa migrasi destruktif), halaman `/game/campaign`. Stage 1–4 memakai objektif tunggal eliminasi, crystal, pengawalan, eliminasi; Stage 5 boss. Data Campaign dibuat sebagai konfigurasi awal dan dapat dituning setelah playtest. Regresi: `scripts/hex-campaign-regression.ts`.
+
+**Berikutnya:** Dungeon (farming bahan herbal/bijih & XP), Quest (harian/mingguan), lalu Lantai 2+. Duel/PvP dievaluasi setelah Campaign terbukti.
