@@ -1,33 +1,40 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { GameError, gameError, transactionOptions } from '@/lib/game-guards';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
 import { GACHA_COST, PACK_COST, PACK_SIZE, rollStartStar } from '@/lib/game-data';
+import { generateHeroGenome, internalGeneratorTemplateId } from '@/lib/hero-generator';
 
 type Template = Awaited<ReturnType<Prisma.TransactionClient['characterTemplate']['findMany']>>[number];
 
 async function rollOneCard(tx: Prisma.TransactionClient, userId: string, templates: Template[]) {
-  const available = (t: Template) => t.globalQuota < 0 || t.mintedCount < t.globalQuota;
-  // Fall back to lower stars if a star has no available hero (e.g. limited quota exhausted).
-  let candidates: Template[] = [];
-  for (let star = rollStartStar(); star >= 1 && !candidates.length; star -= 1) {
-    candidates = templates.filter(t => t.startStar === star && available(t));
-  }
-  if (!candidates.length) throw new GameError('Tidak ada karakter tersedia.');
-  const template = candidates[Math.floor(Math.random() * candidates.length)];
-  let serialNumber: number | null = null;
-  if (template.globalQuota > 0) {
-    template.mintedCount += 1;
-    serialNumber = template.mintedCount;
-    await tx.characterTemplate.update({ where: { id: template.id }, data: { mintedCount: { increment: 1 } } });
-  }
+  const startStar = rollStartStar();
+  const template = templates.find(candidate => candidate.id === internalGeneratorTemplateId(startStar));
+  if (!template) throw new GameError('Komponen generator bintang tersebut tidak tersedia.');
+  const heroId = randomUUID();
+  const genome = generateHeroGenome(heroId, startStar);
   const card = await tx.ownedCard.create({
-    data: { templateId: template.id, ownerId: userId, star: template.startStar, serialNumber },
+    data: {
+      id: heroId,
+      templateId: template.id,
+      genome: genome as unknown as Prisma.InputJsonValue,
+      ownerId: userId,
+      star: startStar,
+      serialNumber: null,
+    },
   });
   await tx.ownerHistory.create({ data: { cardId: card.id, userId, action: 'gacha' } });
-  return { cardId: card.id, templateId: template.id, name: template.name, startStar: template.startStar, serial: serialNumber };
+  return {
+    cardId: card.id,
+    name: genome.name,
+    title: genome.title,
+    role: genome.role,
+    element: genome.element,
+    startStar,
+  };
 }
 
 export async function POST(request: Request) {

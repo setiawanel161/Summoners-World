@@ -9,6 +9,8 @@ import {
   weaponId, weaponRecipe, weaponSuccessRate,
 } from '@/lib/game-data';
 import { addItem, chargeGold, consumeItem, parseFailures } from '@/lib/inventory';
+import { getHeroTemplate } from '@/lib/game-data';
+import { resolveHeroTemplate } from '@/lib/hero-generator';
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -62,21 +64,22 @@ export async function POST(request: Request) {
         const card = await tx.ownedCard.findFirst({ where: { id: body.cardId, ownerId: userId }, include: { template: true } });
         if (!card) throw new GameError('Hero tidak ditemukan. Muat ulang daftar karakter.');
         if (card.locked) throw new GameError('Hero sedang terkunci.');
+        const identity = resolveHeroTemplate(card, getHeroTemplate(card.templateId));
         if (body.action === 'unequip-weapon') {
-          if (!card.weaponGrade) throw new GameError(`${card.template.name} tidak memakai senjata.`);
+          if (!card.weaponGrade) throw new GameError(`${identity.name} tidak memakai senjata.`);
           await addItem(tx, userId, weaponId(card.weaponGrade), 1);
           await tx.ownedCard.update({ where: { id: card.id }, data: { weaponGrade: null } });
-          return { success: true, message: `Senjata Tempa ★${card.weaponGrade} dilepas dari ${card.template.name}.` };
+          return { success: true, message: `Senjata Tempa ★${card.weaponGrade} dilepas dari ${identity.name}.` };
         }
         const grade = body.grade;
         if (!canEquipWeapon(card.star, grade)) {
-          throw new GameError(`${card.template.name} (${starLabel(card.star)}) hanya dapat memakai senjata hingga ★${Math.min(card.star, 7)}.`);
+          throw new GameError(`${identity.name} (${starLabel(card.star)}) hanya dapat memakai senjata hingga ★${Math.min(card.star, 7)}.`);
         }
         await consumeItem(tx, userId, weaponId(grade), 1);
         // The previously equipped weapon goes back to the inventory.
         if (card.weaponGrade) await addItem(tx, userId, weaponId(card.weaponGrade), 1);
         await tx.ownedCard.update({ where: { id: card.id }, data: { weaponGrade: grade } });
-        return { success: true, message: `${card.template.name} memakai Senjata Tempa ★${grade}.` };
+        return { success: true, message: `${identity.name} memakai Senjata Tempa ★${grade}.` };
       }
 
       throw new GameError('Aksi tidak dikenal.');

@@ -1,7 +1,7 @@
 generator client {
     provider = "prisma-client-js"
     binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
-    output = "/home/ubuntu/card_tower_game/nextjs_space/node_modules/.prisma/client"
+    output = "../node_modules/.prisma/client"
 }
 
 datasource db {
@@ -101,6 +101,8 @@ model CharacterTemplate {
 model OwnedCard {
   id            String   @id @default(cuid())
   templateId    String
+  // Per-card generated identity, stats, skill, and passive genome. Null is a legacy fixed template.
+  genome        Json?
   ownerId       String?
   serialNumber  Int?
   // Current star; 8 means 7★ Prime. Level resets to 1 on promotion while stats carry over.

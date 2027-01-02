@@ -11,7 +11,6 @@ export default function StoreClient() {
   const [results, setResults] = useState<any[] | null>(null);
   const [merchantItems, setMerchantItems] = useState<any[]>([]);
   const [msg, setMsg] = useState('');
-  const [templates, setTemplates] = useState<any[]>([]);
   const [starterPacks, setStarterPacks] = useState(0);
 
   const loadMe = () => fetch('/api/game/me').then(r => r.json()).then(d => setStarterPacks(d?.starterPacks ?? 0)).catch(() => {});
@@ -19,7 +18,6 @@ export default function StoreClient() {
   useEffect(() => {
     loadMe();
     fetch('/api/game/merchant').then(r => r.json()).then(d => setMerchantItems(d ?? [])).catch(() => {});
-    fetch('/api/game/templates').then(r => r.json()).then(d => setTemplates(d ?? [])).catch(() => {});
   }, []);
 
   const doGacha = async (type: string) => {
@@ -77,12 +75,7 @@ export default function StoreClient() {
         <div className="space-y-4">
           <div className="text-xs text-muted-foreground space-y-1">
             <p>Peluang bintang awal: {STAR_GACHA_RATES.map(r => `${starLabel(r.star)} ${r.label}`).join(' • ')}</p>
-            <div className="mt-2">
-              <p className="font-medium text-foreground">Sisa Kuota Global (kartu terbatas):</p>
-              {templates.filter((t: any) => (t?.globalQuota ?? -1) > 0).map((t: any) => (
-                <p key={t.id}>{t.name} [{starLabel(t.startStar)}]: {Math.max(0, (t?.globalQuota ?? 0) - (t?.mintedCount ?? 0))}/{t.globalQuota}</p>
-              ))}
-            </div>
+            <p className="mt-2 font-medium text-foreground">Setiap undian menghasilkan hero unik dengan kekuatan sesuai bintang awalnya.</p>
           </div>
           {starterPacks > 0 && (
             <button onClick={() => doGacha('starter')} disabled={loading}
@@ -107,7 +100,7 @@ export default function StoreClient() {
                 <div key={i} className="text-xs p-2 rounded bg-card border border-border">
                   <span className={`font-bold ${getStarColor(r?.startStar ?? 1)}`}>{starLabel(r?.startStar ?? 1)}</span>{' '}
                   {r?.name ?? 'Karakter'}
-                  {r?.serial ? ` #${r.serial}` : ''}
+                  <span className="text-muted-foreground"> — {r?.role} · {r?.element}</span>
                 </div>
               ))}
             </div>

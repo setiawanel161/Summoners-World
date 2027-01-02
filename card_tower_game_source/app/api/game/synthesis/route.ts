@@ -8,6 +8,8 @@ import {
   potionId, starLabel, synthesisGoldCost, weaponId,
 } from '@/lib/game-data';
 import { addItem, chargeGold, consumeItem } from '@/lib/inventory';
+import { getHeroTemplate } from '@/lib/game-data';
+import { resolveHeroTemplate } from '@/lib/hero-generator';
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -20,6 +22,7 @@ export async function POST(request: Request) {
       const card = await tx.ownedCard.findFirst({ where: { id: body.targetId ?? body.cardId, ownerId: userId }, include: { template: true } });
       if (!card) throw new GameError('Karakter tidak ditemukan. Muat ulang daftar karakter.');
       if (card.locked) throw new GameError('Karakter sedang terkunci.');
+      const targetTemplate = resolveHeroTemplate(card, getHeroTemplate(card.templateId));
 
       if (body.action === 'synthesize') {
         const ids = cardIds(body.fodderIds);
@@ -30,14 +33,19 @@ export async function POST(request: Request) {
         const teamIds = cardIds(JSON.parse(user.teamSlots));
         const fodder = await tx.ownedCard.findMany({ where: { id: { in: ids }, ownerId: userId }, include: { template: true } });
         if (fodder.length !== ids.length) throw new GameError('Hero bahan tidak tersedia. Muat ulang daftar karakter.');
-        for (const f of fodder) {
-          if (f.locked) throw new GameError(`${f.template.name} sedang terkunci.`);
-          if (teamIds.includes(f.id)) throw new GameError(`${f.template.name} ada di tim aktif. Keluarkan terlebih dahulu.`);
+        const fodderTemplates = fodder.map(hero => resolveHeroTemplate(hero, getHeroTemplate(hero.templateId)));
+        for (const [index, f] of fodder.entries()) {
+          const identity = fodderTemplates[index]!;
+          if (f.locked) throw new GameError(`${identity.name} sedang terkunci.`);
+          if (teamIds.includes(f.id)) throw new GameError(`${identity.name} ada di tim aktif. Keluarkan terlebih dahulu.`);
         }
-        if (fodder.some(f => f.template.startStar >= CONFIRM_FODDER_STAR) && body.confirmRare !== true) {
+        if (fodderTemplates.some(identity => identity.startStar >= CONFIRM_FODDER_STAR) && body.confirmRare !== true) {
           throw new GameError(`Bahan berisi hero ${CONFIRM_FODDER_STAR}★ ke atas. Konfirmasi terlebih dahulu.`);
         }
-        const gain = fodder.reduce((sum, f) => sum + fodderXp({ ...f, startStar: f.template.startStar, element: f.template.element }, card.template.element), 0);
+        const gain = fodder.reduce((sum, f, index) => {
+          const identity = fodderTemplates[index]!;
+          return sum + fodderXp({ ...f, startStar: identity.startStar, element: identity.element }, targetTemplate.element);
+        }, 0);
         const outcome = applyXp(card.star, card.level, card.xp, gain);
         if (outcome.wasted > 0 && body.acceptWaste !== true) throw new GameError(`${outcome.wasted} XP akan hangus karena level maksimum. Konfirmasi terlebih dahulu.`);
         const cost = synthesisGoldCost(outcome.applied);
@@ -53,19 +61,19 @@ export async function POST(request: Request) {
         await tx.ownedCard.update({ where: { id: card.id }, data: { level: outcome.level, xp: outcome.xp } });
         return {
           success: true,
-          message: `${card.template.name} mendapat ${outcome.applied} XP → Lv.${outcome.level} (${cost} gold)` +
+          message: `${targetTemplate.name} mendapat ${outcome.applied} XP → Lv.${outcome.level} (${cost} gold)` +
             (outcome.wasted ? `; ${outcome.wasted} XP hangus.` : '.'),
         };
       }
 
       if (body.action === 'promote') {
-        if (!canPromote(card.template.startStar, card.star, card.level)) {
+        if (!canPromote(targetTemplate.startStar, card.star, card.level)) {
           throw new GameError(`Naik bintang membutuhkan level maksimum ${starLabel(card.star)} dan belum mencapai batas bintang.`);
         }
         await consumeItem(tx, userId, potionId(card.star), 1);
         await tx.ownedCard.update({ where: { id: card.id }, data: { star: card.star + 1, level: 1, xp: 0 } });
         await tx.ownerHistory.create({ data: { cardId: card.id, userId, action: `naik_bintang_${card.star + 1}` } });
-        return { success: true, message: `${card.template.name} naik ke ${starLabel(card.star + 1)}! Level kembali ke 1, stat tetap.` };
+        return { success: true, message: `${targetTemplate.name} naik ke ${starLabel(card.star + 1)}! Level kembali ke 1, stat tetap.` };
       }
 
       throw new GameError('Aksi tidak dikenal.');

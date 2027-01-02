@@ -63,8 +63,6 @@ export default function SynthesisClient() {
     if (!target || !preview) return;
     const rare = chosen.filter(c => c.template.startStar >= CONFIRM_FODDER_STAR);
     if (rare.length && !window.confirm(`Bahan berisi hero langka: ${rare.map(c => `${c.template.name} (${starLabel(c.template.startStar)})`).join(', ')}. Lanjutkan?`)) return;
-    const lastCopies = chosen.filter(c => cards.filter(o => o.templateId === c.templateId && !fodderIds.includes(o.id)).length === 0);
-    if (lastCopies.length && !window.confirm(`Ini salinan terakhir: ${lastCopies.map(c => c.template.name).join(', ')}. Hero tersebut akan hilang dari koleksi. Lanjutkan?`)) return;
     if (preview.wasted && !window.confirm(`${preview.wasted} XP akan hangus karena mencapai level maksimum. Lanjutkan?`)) return;
     send({ action: 'synthesize', targetId: target.id, fodderIds, confirmRare: rare.length > 0, acceptWaste: preview.wasted > 0 });
   };

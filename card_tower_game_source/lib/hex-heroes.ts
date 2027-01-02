@@ -6,6 +6,7 @@ import {
   type HeroRole,
 } from './game-data';
 import type { HexPassive, HexSkill, HexUnitSpec } from './hex-battle';
+import { resolveHeroTemplate } from './hero-generator';
 
 /** Crystal length options in standard hits; scaled by the team's average attack. */
 export const HEX_CRYSTAL_HITS = [32, 48] as const;
@@ -20,12 +21,12 @@ export interface HexHeroCard {
   star: number;
   level: number;
   weaponGrade?: number | null;
+  genome?: unknown;
 }
 
 /** Builds a hex unit from the hero's real star, level and weapon. */
 export function heroToHexSpec(card: HexHeroCard): HexUnitSpec {
-  const template = getHeroTemplate(card.templateId);
-  if (!template) throw new Error('Hero tidak dikenal.');
+  const template = resolveHeroTemplate(card, getHeroTemplate(card.templateId));
   const role = HERO_ROLES[template.role];
   const stats = heroStats(template, card.star, card.level, card.weaponGrade);
 

@@ -1,10 +1,12 @@
 import { prisma } from '../lib/db';
 import bcrypt from 'bcryptjs';
-import { HERO_TEMPLATES, heroBaseStats } from '../lib/game-data';
+import { heroBaseStats } from '../lib/game-data';
+import { internalGeneratorTemplate } from '../lib/hero-generator';
 
 async function main() {
-  // Seed star-based hero templates
-  for (const t of HERO_TEMPLATES) {
+  // Fixed roster identities are not seeded. These seven rows are internal FK anchors.
+  for (let star = 1; star <= 7; star += 1) {
+    const t = internalGeneratorTemplate(star);
     const base = heroBaseStats(t);
     const data = {
       name: t.name,
@@ -23,7 +25,7 @@ async function main() {
     };
     await prisma.characterTemplate.upsert({ where: { id: t.id }, update: data, create: { id: t.id, ...data } });
   }
-  console.log('Character templates seeded.');
+  console.log('Internal generator templates seeded.');
 
   // Seed hidden test account
   const testEmail = 'abacus-f0f70fb8@example.com';

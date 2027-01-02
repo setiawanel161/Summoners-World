@@ -17,7 +17,7 @@ export async function getTeam(tx: Prisma.TransactionClient, ownerId: string, raw
   if (!ids.length || ids.length > TEAM_SIZE) throw new GameError(`Atur tim berisi 1–${TEAM_SIZE} karakter terlebih dahulu.`);
   const cards = await tx.ownedCard.findMany({ where: { id: { in: ids }, ownerId }, include: { template: true } });
   if (cards.length !== ids.length || cards.some(c => c.locked)) throw new GameError('Karakter tim tidak tersedia atau sedang terkunci.');
-  if (new Set(cards.map(c => c.templateId)).size !== cards.length) throw new GameError('Satu karakter hanya boleh dipasang sekali dalam tim.');
+  if (new Set(cards.map(c => c.id)).size !== cards.length) throw new GameError('Satu karakter hanya boleh dipasang sekali dalam tim.');
   return ids.map(id => cards.find(c => c.id === id)!);
 }
 export function gameError(error: unknown, context: string) {

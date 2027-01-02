@@ -121,10 +121,11 @@ export default function CampaignClient() {
       }),
     ]).then(([campaignData, cards]) => {
       const owned: OwnedHero[] = (Array.isArray(cards) ? cards : []).flatMap(card => {
-        const template = getHeroTemplate(card.templateId);
+        const template = card.template ?? getHeroTemplate(card.templateId);
         return template ? [{
           id: card.id,
           templateId: card.templateId,
+          genome: card.genome,
           star: card.star,
           level: card.level,
           weaponGrade: card.weaponGrade,

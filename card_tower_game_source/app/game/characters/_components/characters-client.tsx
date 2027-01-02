@@ -26,7 +26,6 @@ export function SkillList({ skills, star }: { skills: HeroSkill[]; star?: number
 
 export default function CharactersClient() {
   const router = useRouter();
-  const [templates, setTemplates] = useState<any[]>([]);
   const [myCards, setMyCards] = useState<any[]>([]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [teamIds, setTeamIds] = useState<string[]>([]);
@@ -34,18 +33,16 @@ export default function CharactersClient() {
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
-    fetch('/api/game/templates').then(r => r.json()).then(d => setTemplates(Array.isArray(d) ? d : [])).catch(() => {});
     fetch('/api/game/cards').then(r => r.json()).then(d => setMyCards(Array.isArray(d) ? d : [])).catch(() => {});
     fetch('/api/game/me').then(r => r.json()).then(d => {
       try { setTeamIds(JSON.parse(d?.teamSlots ?? '[]')); } catch { setTeamIds([]); }
     }).catch(() => {});
   }, []);
 
-  const teamTemplates = new Set(myCards.filter(c => teamIds.includes(c.id)).map(c => c.templateId));
   const toggleTeam = (card: any) => {
     setTeamIds(prev => {
       if (prev.includes(card.id)) return prev.filter(id => id !== card.id);
-      if (prev.length >= TEAM_SIZE || teamTemplates.has(card.templateId)) return prev;
+      if (prev.length >= TEAM_SIZE) return prev;
       return [...prev, card.id];
     });
   };
@@ -64,8 +61,9 @@ export default function CharactersClient() {
     finally { setSaving(false); }
   };
 
-  const owned = (tplId: string) => myCards.filter((c: any) => c?.templateId === tplId);
-  const sorted = [...templates].sort((a, b) => b.startStar - a.startStar || a.name.localeCompare(b.name));
+  const sorted = [...myCards]
+    .sort((a, b) => b.star - a.star || b.level - a.level || a.template.name.localeCompare(b.template.name))
+    .map(card => ({ ...card.template, id: card.id, card }));
   const sortedCards = [...myCards].sort((a, b) => b.star - a.star || b.level - a.level);
 
   return (
@@ -78,7 +76,7 @@ export default function CharactersClient() {
 
       <div className="space-y-2 mb-6">
         {sorted.map((t: any) => {
-          const ownedCards = owned(t.id);
+          const ownedCards = [t.card];
           const isExpanded = expanded === t.id;
           return (
             <div key={t.id} className="rounded border border-border bg-card p-3">
@@ -132,7 +130,7 @@ export default function CharactersClient() {
         <div className="space-y-1 mb-3">
           {sortedCards.map((c: any) => {
             const selected = teamIds.includes(c.id);
-            const blocked = !selected && (teamIds.length >= TEAM_SIZE || teamTemplates.has(c.templateId));
+            const blocked = !selected && teamIds.length >= TEAM_SIZE;
             return (
               <label key={c.id} className="flex items-center gap-2 text-xs p-2 rounded bg-card border border-border cursor-pointer">
                 <input type="checkbox" disabled={saving || c.locked || blocked} checked={selected}

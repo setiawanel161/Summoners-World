@@ -136,9 +136,9 @@ export default function HexPrototypeClient() {
       const owned = Array.isArray(cards) ? cards : [];
       const members: TeamCard[] = ids.slice(0, HEX_MAX_UNITS).flatMap(id => {
         const card = owned.find((candidate: { id: string }) => candidate.id === id);
-        const template = card && getHeroTemplate(card.templateId);
+        const template = card && (card.template ?? getHeroTemplate(card.templateId));
         return card && template
-          ? [{ id: card.id, templateId: card.templateId, star: card.star, level: card.level, weaponGrade: card.weaponGrade, name: template.name }]
+          ? [{ id: card.id, templateId: card.templateId, genome: card.genome, star: card.star, level: card.level, weaponGrade: card.weaponGrade, name: template.name }]
           : [];
       });
       setTeam(members);

@@ -112,6 +112,8 @@ export type HeroTemplate = {
   basicAttack: string;
   story: string;
   skills: HeroSkill[];
+  statHpMultiplier?: number;
+  statAtkMultiplier?: number;
 };
 
 const utility = (startStar: number, name: string, desc: string): HeroSkill[] =>
@@ -539,11 +541,19 @@ export function cumulativeLevels(startStar: number, star: number, level: number)
 }
 
 /** Rounds once at the end so a higher starting star never loses to rounding at the same star and level. */
-export function heroStats(template: { role: string; startStar: number }, star: number, level: number, weaponGrade?: number | null) {
+export function heroStats(
+  template: { role: string; startStar: number; statHpMultiplier?: number; statAtkMultiplier?: number },
+  star: number,
+  level: number,
+  weaponGrade?: number | null,
+) {
   const role = HERO_ROLES[template.role as HeroRole];
   if (!role) throw new Error('Role karakter tidak dikenal.');
   const scale = ORIGIN_MULTIPLIERS[template.startStar] * (1 + GROWTH_PER_LEVEL * cumulativeLevels(template.startStar, star, level));
-  return { hp: Math.round(role.hp * scale), atk: Math.round(role.atk * scale * weaponAtkMultiplier(weaponGrade)) };
+  return {
+    hp: Math.round(role.hp * scale * (template.statHpMultiplier ?? 1)),
+    atk: Math.round(role.atk * scale * weaponAtkMultiplier(weaponGrade) * (template.statAtkMultiplier ?? 1)),
+  };
 }
 
 export function xpToNextLevel(star: number, level: number) {

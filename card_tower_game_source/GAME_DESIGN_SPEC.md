@@ -210,7 +210,7 @@ Setiap template karakter mendefinisikan nama/cerita, role, elemen, **bintang awa
 - Gacha/koleksi dipertahankan sebagai cara memperoleh karakter. **Peluang bintang awal (disetujui owner):** 1★ 40%, 2★ 30%, 3★ 20%, 4★ 9,9%, 5★ 0,099%, 6★ 0,0009%, 7★ 0,0001%. Jika bintang hasil undian tidak memiliki karakter tersedia (kuota habis), undian turun ke bintang lebih rendah.
 - Harga: gacha 1 = 100 gold, paket 10 = 900 gold. **Setiap pemain (baru dan lama) mendapat 5 paket awal gratis berisi 10 karakter.** Belum ada pity.
 - Tim berisi 1–8 karakter unik (satu salinan per karakter).
-- **Roster (keputusan owner, v0.19): 60 karakter** — 10×1★, 10×2★, 14×3★, 12×4★, 7×5★, 4×6★, 3×7★. Tepat 10 karakter per role dan 10 per elemen, agar party Campaign 6–12 hero unik selalu dapat disusun. Skill hero memakai efek pertarungan yang sudah ada; angka skill adalah angka kerja yang akan dituning lewat playtest.
+- **v0.21 menggantikan roster 60:** tidak ada roster pemain tetap. Setiap kartu berasal dari Generator Hero dan menyimpan genom unik. Anggaran per bintang menjaga kesenjangan stat, jumlah skill/pasif, dan tier efek; role/elemen tetap menjadi bagian dari genom. Keputusan v0.19 hanya dipakai sebagai katalog komponen/migrasi internal, bukan pilihan karakter di gacha.
 - **Migrasi kartu lama (disetujui owner):** semua kartu R/SR/SSR dikonversi menjadi gold (R 100, SR 300, SSR 1000, + 50 per level kartu), lalu kartu, histori, dan template lama dihapus. Tim dan state campaign lama di-reset. Taruhan koin duel yang masih terbuka dikembalikan.
 - Campaign kartu lama, Duel, dan sintesis kartu lama dipensiunkan. Ruang Sintesis baru memakai aturan §7.2.
 
@@ -322,7 +322,8 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 1. `npx tsx --require dotenv/config scripts/convert-legacy-cards.ts` (dry run), lalu ulangi dengan `--apply` — masih di skema lama.
 2. `npx tsx --require dotenv/config scripts/convert-dust-to-gold.ts` (dry run), lalu `--apply`.
 3. `prisma db push --accept-data-loss` ke skema bintang (kolom Dust yang sudah nol dihapus).
-4. Jalankan seed (`prisma db seed`) untuk template hero.
+4. Jalankan seed (`prisma db seed`) untuk membuat **7 template internal generator**. Seed tidak menghapus data.
+5. Jalankan `npx tsx scripts/generate-legacy-hero-genomes.ts` (dry run), lalu `--apply`. Script memberi genom pada kartu lama, memindahkannya ke template internal sesuai bintang, lalu menghapus 60 identitas roster tetap setelah tidak ada kartu yang menggunakannya.
 
 **Fase B (selesai, menunggu approval angka kerja):** `lib/hex-battle.ts` menerima `HexUnitSpec` (role, elemen, HP/ATK, skill, pasif) dan menjalankan skill, status, perisai, hazard, elemen, serta bot yang menilai skill. `lib/hex-heroes.ts` mengubah kartu pemain menjadi unit berdasarkan bintang, level, dan senjata, lalu menghitung HP crystal. Efek pertarungan setiap skill disimpan pada `HeroSkill.battle`/`battlePassive` di `lib/game-data.ts`. Pertarungan tetap berjalan di klien tanpa API/skema baru. Tes: `scripts/hex-battle-regression.ts`.
 
@@ -361,6 +362,12 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 - **Kurva kesulitan (simulasi bot-vs-bot `scripts/hex-campaign-balance.ts`, kekuatan minimum party relatif hero 1★ baru; bot lebih lemah dari manusia sehingga angka ini batas atas):** Lantai 1 ≈ 0,75–1,25 · Lantai 3 ≈ 1,25–2 · Lantai 5 ≈ 2–3 · Lantai 7 ≈ 3–5 · Lantai 9 ≈ 5–7 · Boss Lantai 10 ≈ 10. Sebagai acuan, hero 3★ yang dinaikkan ke 5★ level maks ≈ 5,6 dan hero 4★→6★ ≈ 11,4 (senjata menambah hingga +35%).
 - Regresi: `scripts/hex-campaign-regression.ts` (50 stage, Kurir, telegraph, fase boss, replay).
 
-**Fase D — Generator Hero (disetujui owner, v0.21; belum dikerjakan):** lihat keputusan di §2. Rancangan kerja: (1) "genom" hero disimpan per kartu; (2) anggaran poin per bintang untuk stat, jumlah slot skill/pasif, dan tier efek; (3) katalog komponen skill/pasif berharga poin dari efek engine yang ada; (4) validasi otomatis dengan simulasi sebelum hero diberikan; (5) nama/cerita dari generator lokal dulu, AI bahasa menyusul; (6) migrasi kartu lama menjadi hero unik dengan bintang/level/XP/senjata yang sama.
+**Fase D — Generator Hero (v0.21, implementasi vertical slice selesai):**
+- `lib/hero-generator.ts` membuat genom deterministik per seed: identitas/nama, role, elemen, benua, cerita lokal, profil HP/ATK yang saling menyeimbangkan, skill aktif, pasif, dan `buildPower`.
+- Anggaran bintang: 1★ = 1 aktif/0 pasif; 2★ = 1/1; 3–4★ = 2 aktif/1 pasif; 5★ = 3/1; 6–7★ = 3/2. Tier komponen bertambah dari 1 ke 4. Variasi stat dibatasi ±4% di 1★ hingga ±10% di 7★; HP dan ATK ditukar secara berpasangan agar total baseline tetap seimbang.
+- Gacha membuat ID + seed unik per kartu dan tidak lagi memilih nama dari roster tetap. Daftar `/api/game/templates` tidak mengekspos roster kepada pemain. Koleksi, sintesis, workshop, tim, prototype hex, dan Campaign memakai `OwnedCard.genome`.
+- Database hanya menyimpan 7 template internal (satu per bintang) untuk foreign key. 311 kartu lama preview sudah diberi genom, dipindah ke template internal, dan 60 identitas tetap dihapus. Progres bintang/level/XP/senjata tidak berubah.
+- Gambar/ilustrasi tetap ditunda sampai seluruh konsep game final; UI hanya menampilkan teks, role, dan elemen.
+- Bahasa generator memakai grammar lokal pada tahap ini (tanpa layanan/call AI eksternal). Model AI bahasa dapat dipasangkan kemudian setelah biaya, moderasi, cache, dan fallback final disetujui. Regresi: `scripts/hero-generator-regression.ts` (1.750 sampel lintas 1★–7★).
 
 **Setelah Fase D:** Dungeon (farming bahan herbal/bijih & XP untuk menutup tembok kesulitan Campaign), lalu Quest (harian/mingguan) dan Lantai 11+ dengan kombinasi objektif. Duel/PvP dievaluasi setelah Campaign terbukti.
