@@ -33,6 +33,7 @@ Dokumen ini mencatat arah yang sudah disetujui owner dan menandai parameter angk
 - Arah narasi adalah chapter orisinal Menara Hex dengan karakter yang memiliki identitas dan arc personal.
 - **Generator Hero (v0.21, model hybrid):** setiap hero hasil gacha **unik** (nama, kepribadian, cerita, kombinasi skill/pasif, variasi stat) tetapi selalu berada dalam **anggaran bintangnya**, sehingga kesenjangan kekuatan antarbintang tetap terjaga. Stat, skill, dan pasif dibuat oleh generator berbasis aturan di server (deterministik, divalidasi simulasi); AI bahasa hanya untuk nama/kepribadian/cerita dan disaring. **Roster tetap 60 hero tidak dipertahankan** — semua hero berasal dari generator. **Tidak ada pembuatan gambar/ilustrasi** sampai seluruh konsep game final; sementara memakai ikon role/elemen. Dikerjakan **sebelum Dungeon**.
 - **Generator Hero (v0.22, arah identitas final):** nama tampil harus manusiawi dan tidak mengandung kode/angka teknis. Menggunakan model **Paket Budaya Terkurasi + Arketipe + Individu**; generator menentukan kombinasi yang diizinkan, bukan menciptakan bebas nama/kisah. Nama tidak dapat diganti pemain. AI bahasa hanya membantu penulis secara offline; runtime gacha tetap lokal/deterministik.
+- **Sistem gelar per bintang (v0.22):** 1★–4★ hanya memakai gelar profesi/role singkat tanpa elemen atau embel mitos, misalnya Pemanah, Pendekar Pedang, Penjaga, Pencuri, Biksu, Pendeta, Pencari Obat. 5★–6★ boleh menambahkan sifat/elemen/arketipe khusus, misalnya Pendekar Pedang Api, Pemanah Cahaya, Penjaga Pintu Neraka. 7★ memakai gelar legenda/kuasa yang orisinal, misalnya Raja Para Awan, Penguasa Petir, Penguasa Kegelapan, Raja Api; tidak boleh hanya menyalin gelar tokoh mitos. Panjang gelar ditargetkan maksimal 4–5 kata; tidak boleh memakai angka/kode.
 - **Kedalaman bintang:** 1★ orang biasa; 2★ spesialis lokal; 3★ pahlawan regional; 4★ tokoh luas; 5★ pengubah sejarah; 6★ legenda hidup; 7★ tokoh penentu era. Bintang menentukan skala dampak dan anggaran, bukan nilai moral karakter.
 - **Hero mitos 6★–7★:** memakai paket arketipe mitos terkurasi. Inspirasi hanya pada fungsi, konflik, motif, dan gema bunyi nama; nama, asal, tujuan, kelemahan, senjata, relasi, dan perjalanan harus orisinal. Tidak boleh menjadi salinan tokoh mitos lewat perubahan satu huruf, penyalinan senjata, silsilah, episode, atau ritual terkenal.
 - **Reset preview (v0.22):** seluruh akun dan karakter **database preview** akan dihapus setelah Generator Hero final dan generator baru lulus uji. Production tidak disentuh. Tujuh template internal, aturan game, serta seed komponen tetap dipertahankan.
@@ -384,11 +385,11 @@ Target awal untuk memutuskan apakah prototipe layak diteruskan:
 
 | ★ | Nama & Gelar | Role/Elemen | Identitas mekanik |
 |---|---|---|---|
-| 1★ | **Budi Satria — Penjaga Gerobak** | Guardian/Tanah | Perisai kecil untuk sekutu terdepan; mobilitas meningkat saat terlindung. Sederhana, tidak kuat sendiri. |
-| 3★ | **Raka Sembada — Penentu Arus Pelabuhan** | Support–Debuffer/Air | Mengubah jalur gerak dan mengurangi akurasi; efektif dengan status Air, tanpa damage atau heal besar. |
-| 5★ | **Amara Pradani — Pemutus Daftar Mahkota** | Tactician/Api | Mengumpulkan “Hutang Debu” dari debuff tim lalu menghapusnya menjadi damage; butuh persiapan dan mengorbankan pertahanan. |
-| 6★ | **Luh Sekar Jaya — Penjaga Gema Ujung Hutan** | Guardian/Tanah | Damage yang dicegah menjadi Gema pantulan; sekali menahan sekutu dari gugur dengan kehilangan tempo. |
-| 7★ | **Lin Hanyi — Pencatat Fajar Kedua** | Controller/Cahaya | Menandai efek masa depan; di bawah 50% HP masuk “Fase Tanpa Mahkota”, menukar ketahanan dengan timing serangan lebih cepat. |
+| 1★ | **Budi Satria — Penjaga** | Guardian/Tanah | Perisai kecil untuk sekutu terdepan; mobilitas meningkat saat terlindung. Sederhana, tidak kuat sendiri. |
+| 3★ | **Raka Sembada — Pemandu** | Support–Debuffer/Air | Mengubah jalur gerak dan mengurangi akurasi; efektif dengan status Air, tanpa damage atau heal besar. |
+| 5★ | **Amara Pradani — Hakim Api** | Tactician/Api | Mengumpulkan “Hutang Debu” dari debuff tim lalu menghapusnya menjadi damage; butuh persiapan dan mengorbankan pertahanan. |
+| 6★ | **Luh Sekar Jaya — Penjaga Hutan Abadi** | Guardian/Tanah | Damage yang dicegah menjadi Gema pantulan; sekali menahan sekutu dari gugur dengan kehilangan tempo. |
+| 7★ | **Lin Hanyi — Penguasa Takdir Fajar** | Controller/Cahaya | Menandai efek masa depan; di bawah 50% HP masuk “Fase Tanpa Mahkota”, menukar ketahanan dengan timing serangan lebih cepat. |
 
 Kelima karakter ini menjadi contoh arah, bukan roster tetap atau hero yang selalu dapat diperoleh. Sebelum implementasi, tim membuat bank nama/paket budaya, definisi skill berbasis mekanik engine yang ada, matriks counter, serta review konsistensi dan sensitivitas budaya.
 
