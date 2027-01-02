@@ -1,167 +1,161 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, AlertTriangle } from 'lucide-react';
-import { getTierColor } from '@/lib/game-data';
+import { ArrowLeft, Coins } from 'lucide-react';
+import {
+  CONFIRM_FODDER_STAR, MAX_FODDER_PER_SYNTHESIS, MAX_STAR_BY_START, SAME_ELEMENT_XP_BONUS, STAR_LEVEL_CAPS,
+  applyXp, canPromote, fodderXp, getStarColor, heroStats, potionId, starLabel, synthesisGoldCost, xpToNextLevel,
+} from '@/lib/game-data';
+import { SkillList } from '../../characters/_components/characters-client';
+
+const pct = (rate: number) => `${Math.round(rate * 100)}%`;
 
 export default function SynthesisClient() {
   const router = useRouter();
   const [cards, setCards] = useState<any[]>([]);
-  const [mainCardId, setMainCardId] = useState<string | null>(null);
-  const [sacrificeIds, setSacrificeIds] = useState<string[]>([]);
-  const [teamIds, setTeamIds] = useState<string[]>([]);
+  const [me, setMe] = useState<any>(null);
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const [fodderIds, setFodderIds] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [confirmMode, setConfirmMode] = useState(false);
-  const busy = useRef(false);
 
-  const loadData = async () => {
-    const [cardResponse, userResponse] = await Promise.all([fetch('/api/game/cards'), fetch('/api/game/me')]);
-    if (!cardResponse.ok || !userResponse.ok) throw new Error('Daftar kartu gagal dimuat. Muat ulang halaman.');
-    const [cardData, userData] = await Promise.all([cardResponse.json(), userResponse.json()]);
-    setCards(cardData);
-    setTeamIds(JSON.parse(userData.teamSlots ?? '[]'));
-  };
+  const fetchAll = () => Promise.all([fetch('/api/game/cards').then(r => r.json()), fetch('/api/game/me').then(r => r.json())]);
+  const applyData = ([cardData, meData]: any[]) => { setCards(Array.isArray(cardData) ? cardData : []); setMe(meData); };
+  useEffect(() => { fetchAll().then(applyData).catch(error => console.error('synthesis.load', error)); }, []);
 
-  useEffect(() => { loadData().catch(error => { console.error(error); setMsg(error.message); }); }, []);
-
-  const availableAsMain = cards.filter((c: any) => c?.ownerId && !c?.locked);
-  const availableAsSacrifice = cards.filter((c: any) =>
-    c?.ownerId && c?.id !== mainCardId && !c?.locked && !teamIds.includes(c?.id)
-  );
-
-  const toggleSacrifice = (cardId: string) => {
-    setConfirmMode(false);
-    setSacrificeIds(prev => prev.includes(cardId) ? prev.filter(id => id !== cardId) : [...prev, cardId]);
-  };
-
-  const limitedSacrifices = sacrificeIds.filter(id => {
-    const c = cards.find((x: any) => x?.id === id);
-    return (c?.template?.globalQuota ?? -1) > 0;
-  });
-
-  const preview = () => {
-    let hp = 0, atk = 0, spd = 0;
-    for (const sid of sacrificeIds) {
-      const c = cards.find((x: any) => x?.id === sid);
-      const tierBonus = c?.template?.tier === 'SSR' ? 3 : c?.template?.tier === 'SR' ? 2 : 1;
-      hp += 10 * tierBonus * (c?.level ?? 1);
-      atk += 3 * tierBonus * (c?.level ?? 1);
-      spd += 1 * tierBonus * (c?.level ?? 1);
-    }
-    return { hp, atk, spd, levels: sacrificeIds.length };
-  };
-
-  const doSynthesis = async () => {
-    if (busy.current) return;
-    busy.current = true;
-    setLoading(true); setMsg('');
+  const send = async (body: Record<string, unknown>) => {
+    setBusy(true); setMsg('');
     try {
       const res = await fetch('/api/game/synthesis', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mainCardId, sacrificeCardIds: sacrificeIds }),
-        signal: AbortSignal.timeout(20000),
+        body: JSON.stringify(body), signal: AbortSignal.timeout(20000),
       });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.success) throw new Error(data?.error ?? 'Respons sintesis tidak valid. Muat ulang daftar kartu untuk memeriksa hasil.');
-      setMsg(`Sintesis berhasil! ${data.name}: Level ${data.previousLevel} → ${data.newLevel}. HP +${data.hpGain}, ATK +${data.atkGain}, SPD +${data.spdGain}.${data.destroyedLimited > 0 ? ` ${data.destroyedLimited} kartu terbatas hilang selamanya.` : ''}`);
-      setSacrificeIds([]); setMainCardId(null); setConfirmMode(false);
-      try { await loadData(); } catch (error) {
-        console.error(error);
-        setMsg(prev => `${prev} Daftar kartu belum diperbarui; muat ulang halaman.`);
-      }
-    } catch (error) {
-      console.error('synthesis.request', error);
-      setMsg(error instanceof Error && error.name !== 'TimeoutError' ? error.message : 'Koneksi terputus atau waktu tunggu habis. Muat ulang halaman untuk memeriksa hasil sebelum mengulang sintesis.');
-      setConfirmMode(false);
-    } finally {
-      busy.current = false;
-      setLoading(false);
-    }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error ?? 'Aksi gagal.');
+      setMsg(data.message);
+      if (body.action === 'synthesize') setFodderIds([]);
+      applyData(await fetchAll());
+    } catch (error) { console.error('synthesis.action', error); setMsg(error instanceof Error ? error.message : 'Aksi gagal. Muat ulang halaman.'); }
+    finally { setBusy(false); }
   };
 
-  const p = preview();
+  let teamIds: string[] = [];
+  try { teamIds = JSON.parse(me?.teamSlots ?? '[]'); } catch { teamIds = []; }
+  const qty = (itemId: string) => me?.items?.find((i: any) => i.itemId === itemId)?.quantity ?? 0;
+
+  const sorted = [...cards].sort((a, b) => b.star - a.star || b.level - a.level || a.template.name.localeCompare(b.template.name));
+  const target = cards.find(c => c.id === targetId);
+  const xpOf = (c: any) => fodderXp({ startStar: c.template.startStar, star: c.star, level: c.level, xp: c.xp, element: c.template.element }, target?.template.element ?? '');
+  const fodderChoices = target ? sorted.filter(c => c.id !== target.id && !c.locked && !teamIds.includes(c.id)) : [];
+  const chosen = cards.filter(c => fodderIds.includes(c.id));
+  const gain = target ? chosen.reduce((sum, c) => sum + xpOf(c), 0) : 0;
+  const preview = target && gain ? applyXp(target.star, target.level, target.xp, gain) : null;
+  const AUTO_SELECT_STARS = [1, 2, 3, 4];
+  const ofStar = (star: number) => fodderChoices.filter(c => c.template.startStar === star);
+  const allSelected = (star: number) => ofStar(star).length > 0 && ofStar(star).every(c => fodderIds.includes(c.id));
+  const toggleStar = (star: number) => setFodderIds(prev => {
+    const ids = ofStar(star).map(c => c.id);
+    if (allSelected(star)) return prev.filter(id => !ids.includes(id));
+    return [...prev, ...ids.filter(id => !prev.includes(id))].slice(0, MAX_FODDER_PER_SYNTHESIS);
+  });
+
+  const synthesize = () => {
+    if (!target || !preview) return;
+    const rare = chosen.filter(c => c.template.startStar >= CONFIRM_FODDER_STAR);
+    if (rare.length && !window.confirm(`Bahan berisi hero langka: ${rare.map(c => `${c.template.name} (${starLabel(c.template.startStar)})`).join(', ')}. Lanjutkan?`)) return;
+    if (preview.wasted && !window.confirm(`${preview.wasted} XP akan hangus karena mencapai level maksimum. Lanjutkan?`)) return;
+    send({ action: 'synthesize', targetId: target.id, fodderIds, confirmRare: rare.length > 0, acceptWaste: preview.wasted > 0 });
+  };
+
+  const renderTarget = () => {
+    if (!target) return <p className="text-xs text-muted-foreground mb-4">Pilih hero target di bawah.</p>;
+    const t = target.template;
+    const cap = STAR_LEVEL_CAPS[target.star];
+    const atCap = target.level >= cap;
+    const maxStar = MAX_STAR_BY_START[t.startStar];
+    const stats = heroStats(t, target.star, target.level, target.weaponGrade);
+    const potions = target.star < 8 ? qty(potionId(target.star)) : 0;
+    return (
+      <div className="rounded border border-primary bg-card p-3 mb-4 text-xs space-y-2">
+        <p className="text-sm"><span className={getStarColor(target.star)}>{starLabel(target.star)}</span> <strong>{t.name}</strong> — Lv.{target.level}/{cap}</p>
+        <p>XP: {atCap ? 'maksimum' : `${target.xp}/${xpToNextLevel(target.star, target.level)}`} • HP {stats.hp} • ATK {stats.atk}{target.weaponGrade ? ` (Senjata ★${target.weaponGrade})` : ''} • {t.role} • {t.element}</p>
+        <SkillList skills={t.skills ?? []} star={target.star} />
+        {target.star >= maxStar ? <p className="text-muted-foreground">Sudah mencapai bintang maksimum ({starLabel(maxStar)}).</p> : (
+          <button disabled={busy || !canPromote(t.startStar, target.star, target.level) || potions < 1}
+            onClick={() => send({ action: 'promote', cardId: target.id })}
+            className="w-full py-2 rounded bg-secondary text-secondary-foreground disabled:opacity-50">
+            Naik ke {starLabel(target.star + 1)} (1 Racikan Herbal ★{target.star} • dimiliki {potions})
+          </button>
+        )}
+        {target.star < maxStar && !atCap && <p className="text-muted-foreground">Capai Lv.{cap} untuk naik bintang. Level kembali ke 1, stat tetap.</p>}
+      </div>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-background p-4 max-w-lg mx-auto">
       <button onClick={() => router.push('/game')} className="flex items-center gap-1 text-sm text-muted-foreground mb-4">
         <ArrowLeft className="w-4 h-4" /> Kembali
       </button>
-      <h1 className="text-lg font-bold font-display mb-2">Ruang Sintesis</h1>
-      <p className="text-xs text-muted-foreground mb-4">Korbankan kartu untuk menaikkan level dan stat kartu utama. Kartu korban hilang permanen.</p>
+      <h1 className="text-lg font-bold font-display mb-1">Ruang Sintesis</h1>
+      <p className="text-xs text-muted-foreground mb-2">Lebur hero bahan menjadi XP, lalu naikkan bintang dengan Racikan Herbal dari Workshop.</p>
+      <p className="flex items-center gap-1 text-xs font-mono mb-3"><Coins className="w-3 h-3" /> {me?.coins ?? 0} gold</p>
+      {msg && <p className="text-xs mb-3 p-2 rounded bg-card border border-border">{msg}</p>}
+      {renderTarget()}
 
-      {msg && <p role="status" className="text-xs mb-3 p-2 rounded bg-card border border-border">{msg}</p>}
-
-      {/* Select main card */}
-      <div className="mb-4">
-        <p className="text-xs font-medium mb-1">Kartu Utama (yang ditingkatkan):</p>
-        <select disabled={loading} value={mainCardId ?? ''} onChange={e => { setMainCardId(e.target.value || null); setSacrificeIds([]); setConfirmMode(false); }}
-          className="w-full px-3 py-2 rounded bg-card border border-border text-sm">
-          <option value="">Pilih kartu...</option>
-          {availableAsMain.map((c: any) => (
-            <option key={c?.id} value={c?.id}>
-              [{c?.template?.tier}] {c?.template?.name} Lv.{c?.level ?? 1}
-              {c?.serialNumber ? ` #${c.serialNumber}` : ''}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Select sacrifices */}
-      {mainCardId && (
-        <div className="mb-4">
-          <p className="text-xs font-medium mb-1">Kartu Korban (centang untuk memilih):</p>
-          <div className="space-y-1 max-h-48 overflow-y-auto">
-            {availableAsSacrifice.map((c: any) => (
-              <label key={c?.id} className="flex items-center gap-2 text-xs p-2 rounded bg-card border border-border cursor-pointer">
-                <input type="checkbox" disabled={loading} checked={sacrificeIds.includes(c?.id)}
-                  onChange={() => toggleSacrifice(c?.id)} className="rounded" />
-                <span className={getTierColor(c?.template?.tier ?? 'R')}>[{c?.template?.tier}]</span>
-                {c?.template?.name} Lv.{c?.level ?? 1}
-                {c?.serialNumber ? ` #${c.serialNumber}` : ''}
-                {(c?.template?.globalQuota ?? -1) > 0 && <span className="text-yellow-500 text-xs">⚠ Terbatas</span>}
+      {target && (
+        <div className="mb-6">
+          <h2 className="text-sm font-bold mb-1">Hero Bahan (maks {MAX_FODDER_PER_SYNTHESIS})</h2>
+          <p className="text-xs text-muted-foreground mb-2">Elemen sama dengan target +{pct(SAME_ELEMENT_XP_BONUS)} XP. Hero di tim atau terkunci tidak dapat dipakai.</p>
+          <div className="flex flex-wrap gap-1 mb-2">
+            {AUTO_SELECT_STARS.map(star => (
+              <button key={star} disabled={busy || !ofStar(star).length} onClick={() => toggleStar(star)}
+                className={`px-2 py-1 rounded border text-xs disabled:opacity-40 ${allSelected(star) ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border'}`}>
+                {allSelected(star) ? 'Batal' : 'Pilih semua'} {starLabel(star)} ({ofStar(star).length})
+              </button>
+            ))}
+            <button disabled={busy || !fodderIds.length} onClick={() => setFodderIds([])}
+              className="px-2 py-1 rounded border border-border bg-card text-xs disabled:opacity-40">Kosongkan</button>
+          </div>
+          <div className="space-y-1 mb-2 max-h-72 overflow-y-auto">
+            {!fodderChoices.length && <p className="text-xs text-muted-foreground">Tidak ada hero yang dapat dijadikan bahan.</p>}
+            {fodderChoices.map(c => (
+              <label key={c.id} className="flex items-center gap-2 text-xs p-2 rounded bg-card border border-border cursor-pointer">
+                <input type="checkbox" disabled={busy || (!fodderIds.includes(c.id) && fodderIds.length >= MAX_FODDER_PER_SYNTHESIS)}
+                  checked={fodderIds.includes(c.id)}
+                  onChange={() => setFodderIds(prev => prev.includes(c.id) ? prev.filter(id => id !== c.id) : [...prev, c.id])} />
+                <span className={getStarColor(c.star)}>{starLabel(c.star)}</span> {c.template.name} Lv.{c.level} • {c.template.element}
+                <span className="ml-auto font-mono">+{xpOf(c)} XP{c.template.element === target.template.element ? ' ★' : ''}</span>
               </label>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* Preview */}
-      {mainCardId && sacrificeIds.length > 0 && (
-        <div className="p-3 rounded bg-card border border-border mb-4 text-xs">
-          <p className="font-medium mb-1">Pratinjau Kenaikan:</p>
-          <p>Level +{p.levels} • HP +{p.hp} • ATK +{p.atk} • SPD +{p.spd}</p>
-          {limitedSacrifices.length > 0 && (
-            <div className="mt-2 p-2 rounded bg-destructive/10 border border-destructive/30 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-destructive flex-shrink-0 mt-0.5" />
-              <p className="text-destructive">
-                PERINGATAN: {limitedSacrifices.length} kartu terbatas akan hilang SELAMANYA dan tidak akan dicetak ulang!
-              </p>
-            </div>
+          {preview && (
+            <p className={`text-xs mb-2 ${preview.wasted ? 'text-destructive' : 'text-muted-foreground'}`}>
+              +{gain} XP → Lv.{preview.level} • biaya {synthesisGoldCost(preview.applied)} gold
+              {preview.wasted ? ` • ${preview.wasted} XP akan hangus` : ''}
+            </p>
           )}
+          <button disabled={busy || !fodderIds.length || target.level >= STAR_LEVEL_CAPS[target.star]} onClick={synthesize}
+            className="w-full py-2 rounded bg-primary text-primary-foreground text-sm disabled:opacity-50">
+            Sintesis {fodderIds.length} hero
+          </button>
         </div>
       )}
 
-      {/* Confirm */}
-      {mainCardId && sacrificeIds.length > 0 && !confirmMode && (
-        <button onClick={() => setConfirmMode(true)}
-          className="w-full py-2 rounded bg-destructive text-destructive-foreground text-sm font-medium">
-          Sintesis ({sacrificeIds.length} korban)
-        </button>
-      )}
-      {confirmMode && (
-        <div className="space-y-2">
-          <p className="text-xs text-destructive font-bold text-center">Yakin? Kartu korban akan HILANG PERMANEN!</p>
-          <div className="flex gap-2">
-            <button disabled={loading} onClick={() => setConfirmMode(false)}
-              className="flex-1 py-2 rounded bg-secondary text-secondary-foreground text-sm">Batal</button>
-            <button onClick={doSynthesis} disabled={loading}
-              className="flex-1 py-2 rounded bg-destructive text-destructive-foreground text-sm font-bold disabled:opacity-50">
-              {loading ? 'Memproses...' : 'YA, KORBANKAN'}
-            </button>
-          </div>
-        </div>
-      )}
+      <h2 className="text-sm font-bold mb-2">Pilih Hero Target</h2>
+      {!cards.length && <p className="text-xs text-muted-foreground">Belum punya karakter. Buka paket di Store.</p>}
+      <div className="space-y-1 mb-6 max-h-72 overflow-y-auto">
+        {sorted.map(c => (
+          <button key={c.id} onClick={() => { setTargetId(c.id); setFodderIds([]); }}
+            className={`w-full text-left text-xs p-2 rounded border ${c.id === targetId ? 'border-primary' : 'border-border'} bg-card`}>
+            <span className={getStarColor(c.star)}>{starLabel(c.star)}</span> {c.template.name} Lv.{c.level}/{STAR_LEVEL_CAPS[c.star]}
+            {teamIds.includes(c.id) && <span className="text-muted-foreground"> • Tim</span>}
+            {c.locked && <span className="text-destructive"> 🔒</span>}
+          </button>
+        ))}
+      </div>
+
+      <p className="text-xs text-muted-foreground">Racikan Herbal dibuat di Workshop.</p>
     </div>
   );
 }

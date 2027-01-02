@@ -1,8 +1,7 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
 
 export async function GET() {
-  const templates = await prisma.characterTemplate.findMany();
-  return NextResponse.json(templates ?? []);
+  // Fixed roster identities are internal component sources now. Players only receive generated cards.
+  return NextResponse.json([]);
 }

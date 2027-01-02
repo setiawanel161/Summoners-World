@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
-import { Sword, Store, Users, BookOpen, Backpack, FlaskConical, LogOut } from 'lucide-react';
+import { Store, BookOpen, Backpack, FlaskConical, Hammer, Hexagon, Map, LogOut } from 'lucide-react';
 
 export default function GameMenu() {
   const { data: session } = useSession();
@@ -14,21 +14,22 @@ export default function GameMenu() {
   }, []);
 
   const menus = [
-    { label: 'Campaign', icon: Sword, href: '/game/campaign', desc: 'Mendaki menara' },
+    { label: 'Pertarungan Hex', icon: Hexagon, href: '/game/hex-prototype', desc: 'Bertarung dengan hero Anda' },
+    { label: 'Campaign Hex', icon: Map, href: '/game/campaign', desc: 'Daki Menara Hex' },
     { label: 'Store', icon: Store, href: '/game/store', desc: 'Gacha & Merchant' },
-    { label: 'Duel', icon: Users, href: '/game/duel', desc: 'Lawan pemain lain' },
-    { label: 'Character List', icon: BookOpen, href: '/game/characters', desc: 'Info karakter' },
+    { label: 'Character List', icon: BookOpen, href: '/game/characters', desc: 'Info karakter & tim' },
     { label: 'Bag', icon: Backpack, href: '/game/bag', desc: 'Resource' },
-    { label: 'Ruang Sintesis', icon: FlaskConical, href: '/game/synthesis', desc: 'Tingkatkan kartu' },
+    { label: 'Ruang Sintesis', icon: FlaskConical, href: '/game/synthesis', desc: 'XP & naik bintang' },
+    { label: 'Workshop', icon: Hammer, href: '/game/workshop', desc: 'Racik item & tempa senjata' },
   ];
 
   return (
     <div className="min-h-screen bg-background p-4 max-w-lg mx-auto">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-xl font-bold font-display tracking-tight">Menara Kartu</h1>
+          <h1 className="text-xl font-bold font-display tracking-tight">Menara Hex</h1>
           <p className="text-xs text-muted-foreground">
-            {user?.name ?? '...'} • {user?.continent ?? '...'} • Lantai {user?.campaignFloor ?? 1}
+            {user?.name ?? '...'} • {user?.continent ?? '...'}
           </p>
         </div>
         <button onClick={() => signOut({ redirectTo: '/login' })}
@@ -41,7 +42,6 @@ export default function GameMenu() {
       <div className="flex gap-3 mb-6 text-xs font-mono">
         <span className="bg-card px-2 py-1 rounded border border-border">🪙 {user?.coins ?? 0}</span>
         <span className="bg-card px-2 py-1 rounded border border-border">💎 {user?.gems ?? 0}</span>
-        <span className="bg-card px-2 py-1 rounded border border-border">✨ {user?.dust ?? 0}</span>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

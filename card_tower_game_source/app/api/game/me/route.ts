@@ -10,8 +10,9 @@ export async function GET() {
     where: { id: session.user.id },
     select: {
       id: true, email: true, name: true, continent: true,
-      coins: true, gems: true, dust: true, campaignFloor: true,
-      teamSlots: true, role: true,
+      coins: true, gems: true, campaignFloor: true, craftFailures: true,
+      teamSlots: true, starterPacks: true, role: true,
+      items: { select: { itemId: true, quantity: true }, where: { quantity: { gt: 0 } } },
     },
   });
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });

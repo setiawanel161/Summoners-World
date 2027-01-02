@@ -1,7 +1,7 @@
 generator client {
     provider = "prisma-client-js"
     binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
-    output = "/home/ubuntu/card_tower_game/nextjs_space/node_modules/.prisma/client"
+    output = "../node_modules/.prisma/client"
 }
 
 datasource db {
@@ -17,10 +17,12 @@ model User {
   continent     String    @default("Asia")
   coins         Int       @default(500)
   gems          Int       @default(10)
-  dust          Int       @default(100)
   campaignFloor Int       @default(1)
   campaignBattle String   @default("{}")
   teamSlots     String    @default("[]")
+  starterPacks  Int       @default(5)
+  // JSON map of potion grade -> consecutive crafting failures (pity).
+  craftFailures String    @default("{}")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   role          String    @default("player")
@@ -28,6 +30,7 @@ model User {
   image         String?
 
   ownedCards    OwnedCard[]
+  items         UserItem[]
   accounts      Account[]
   sessions      Session[]
 
@@ -79,17 +82,15 @@ model CharacterTemplate {
   name        String
   title       String
   continent   String
-  tier        String
+  startStar   Int
   role        String
+  element     String
   baseHp      Int
   baseAtk     Int
-  baseSpd     Int
+  movement    Int
+  range       Int
   basicAttack String
-  skillName   String
-  skillDesc   String
-  skillCost   Int
-  passiveName String
-  passiveDesc String
+  skills      Json
   story       String
   globalQuota Int     @default(-1)
   mintedCount Int     @default(0)
@@ -100,12 +101,17 @@ model CharacterTemplate {
 model OwnedCard {
   id            String   @id @default(cuid())
   templateId    String
+  // Per-card generated identity, stats, skill, and passive genome. Null is a legacy fixed template.
+  genome        Json?
   ownerId       String?
   serialNumber  Int?
+  // Current star; 8 means 7★ Prime. Level resets to 1 on promotion while stats carry over.
+  star          Int      @default(1)
   level         Int      @default(1)
-  bonusHp       Int      @default(0)
-  bonusAtk      Int      @default(0)
-  bonusSpd      Int      @default(0)
+  // XP toward the next level.
+  xp            Int      @default(0)
+  // Grade of the equipped Senjata Tempa (1-7), or null when no weapon is equipped.
+  weaponGrade   Int?
   locked        Boolean  @default(false)
   obtainedAt    DateTime @default(now())
 
@@ -117,6 +123,17 @@ model OwnedCard {
 
   @@index([ownerId])
   @@index([templateId])
+}
+
+// Herbal ingredients (herb-1..7), potions (potion-1..7), forge ores (ore-1..7) and unequipped weapons (weapon-1..7).
+model UserItem {
+  userId   String
+  itemId   String
+  quantity Int    @default(0)
+
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, itemId])
 }
 
 model OwnerHistory {

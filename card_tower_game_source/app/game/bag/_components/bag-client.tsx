@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import { FORGE_ORES, HERB_INGREDIENTS, POTION_GRADES, WEAPON_GRADES, itemName, potionId, weaponId } from '@/lib/game-data';
 
 export default function BagClient() {
   const router = useRouter();
@@ -12,9 +13,9 @@ export default function BagClient() {
   }, []);
 
   const resources = [
-    { name: 'Koin', emoji: '🪙', value: user?.coins ?? 0, desc: 'Mata uang utama. Digunakan untuk gacha, membeli resource, dan taruhan duel.' },
-    { name: 'Gems', emoji: '💎', value: user?.gems ?? 0, desc: 'Mata uang premium. Didapat dari bos campaign.' },
-    { name: 'Dust', emoji: '✨', value: user?.dust ?? 0, desc: 'Material sintesis. Digunakan untuk meningkatkan kartu.' },
+    { name: 'Gold', emoji: '🪙', value: user?.coins ?? 0, desc: 'Mata uang utama. Digunakan untuk gacha, Merchant, sintesis, dan meracik herbal.' },
+    { name: 'Paket Awal', emoji: '🎁', value: user?.starterPacks ?? 0, desc: 'Paket gacha gratis berisi 10 karakter. Buka di Store.' },
+    { name: 'Gems', emoji: '💎', value: user?.gems ?? 0, desc: 'Mata uang premium. Sumber perolehan akan ditentukan bersama mode campaign hex.' },
   ];
 
   return (
@@ -37,9 +38,18 @@ export default function BagClient() {
         ))}
       </div>
 
+      <h2 className="text-sm font-bold mt-6 mb-2">Bahan, Racikan & Senjata</h2>
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        {[...HERB_INGREDIENTS.map(h => h.id), ...POTION_GRADES.map(potionId), ...FORGE_ORES.map(o => o.id), ...WEAPON_GRADES.map(weaponId)].map(id => (
+          <div key={id} className="flex justify-between p-2 rounded bg-card border border-border">
+            <span>{itemName(id)}</span>
+            <span className="font-mono font-bold">{user?.items?.find((i: any) => i.itemId === id)?.quantity ?? 0}</span>
+          </div>
+        ))}
+      </div>
+
       <div className="mt-6 p-3 rounded bg-card border border-border">
         <p className="text-xs text-muted-foreground">
-          <strong>Lantai Campaign:</strong> {user?.campaignFloor ?? 1}<br />
           <strong>Benua:</strong> {user?.continent ?? '...'}
         </p>
       </div>
